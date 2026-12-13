@@ -10,6 +10,9 @@
 		110000000000000000000001 /* NeonMarbleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000001 /* NeonMarbleApp.swift */; };
 		110000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000002 /* ContentView.swift */; };
 		110000000000000000000003 /* MotionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000003 /* MotionController.swift */; };
+		1100000000000000000000A1 /* ArenaArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1200000000000000000000A1 /* ArenaArt.swift */; };
+		1100000000000000000000A2 /* Level.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1200000000000000000000A2 /* Level.swift */; };
+		1100000000000000000000A3 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1200000000000000000000A3 /* FavoritesView.swift */; };
 		110000000000000000000004 /* GameViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000004 /* GameViewModel.swift */; };
 		110000000000000000000005 /* GameScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000005 /* GameScene.swift */; };
 		110000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000006 /* Assets.xcassets */; };
@@ -19,6 +22,9 @@
 		120000000000000000000001 /* NeonMarbleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonMarbleApp.swift; sourceTree = "<group>"; };
 		120000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		120000000000000000000003 /* MotionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionController.swift; sourceTree = "<group>"; };
+		1200000000000000000000A1 /* ArenaArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArenaArt.swift; sourceTree = "<group>"; };
+		1200000000000000000000A2 /* Level.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Level.swift; sourceTree = "<group>"; };
+		1200000000000000000000A3 /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
 		120000000000000000000004 /* GameViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewModel.swift; sourceTree = "<group>"; };
 		120000000000000000000005 /* GameScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameScene.swift; sourceTree = "<group>"; };
 		120000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -41,6 +47,9 @@
 				120000000000000000000001 /* NeonMarbleApp.swift */,
 				120000000000000000000002 /* ContentView.swift */,
 				120000000000000000000003 /* MotionController.swift */,
+				1200000000000000000000A1 /* ArenaArt.swift */,
+				1200000000000000000000A2 /* Level.swift */,
+				1200000000000000000000A3 /* FavoritesView.swift */,
 				120000000000000000000004 /* GameViewModel.swift */,
 				120000000000000000000005 /* GameScene.swift */,
 				120000000000000000000006 /* Assets.xcassets */,
@@ -139,6 +148,9 @@
 				110000000000000000000001 /* NeonMarbleApp.swift in Sources */,
 				110000000000000000000002 /* ContentView.swift in Sources */,
 				110000000000000000000003 /* MotionController.swift in Sources */,
+				1100000000000000000000A1 /* ArenaArt.swift in Sources */,
+				1100000000000000000000A2 /* Level.swift in Sources */,
+				1100000000000000000000A3 /* FavoritesView.swift in Sources */,
 				110000000000000000000004 /* GameViewModel.swift in Sources */,
 				110000000000000000000005 /* GameScene.swift in Sources */,
 			);

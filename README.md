@@ -20,6 +20,14 @@ The app launches in landscape mode. Hold the phone level, tap **Jack In**, then 
 
 The project uses SwiftUI and SpriteKit with no third-party dependencies or external assets.
 
+## Layouts and seeds
+
+Every run gets a new random layout, identified by the seed shown beside the arena. To play a favorite again, tap **Enter Seed** on the start or results screen and type its seed. Any word of up to eight letters and numbers works too. After a run, **Replay This One** repeats the same layout.
+
+Tap the star next to a seed to save it. **Favorites** shows every saved layout as a small map; tap one to play it. Favorites are stored on the device.
+
+Layouts are generated in `NeonMarble/Level.swift` and checked so that every uplink and the exit can be reached. Changing the generator changes what existing seeds look like.
+
 ## Browser simulator
 
 The repository includes a dependency-free browser build under [`simulator/`](./simulator).
@@ -31,6 +39,8 @@ cd neon-marble
 python3 -m http.server 8080 --directory simulator
 ```
 
-Open <http://localhost:8080>. Use drag controls, WASD/arrow keys, or tap **GYRO** on a supported mobile browser. The simulator mirrors the iOS arena, timer, lives, checkpoints, hazards, and scoring.
+Open <http://localhost:8080>. Use drag controls, WASD/arrow keys, or tap **GYRO** on a supported mobile browser. The simulator has the same layouts, seeds, favorites, and graphics as the iOS app, so a seed from one works in the other. Favorites are stored in the browser.
+
+`simulator/level.js` is a port of `NeonMarble/Level.swift`. Change both together, or the same seed will give different layouts.
 
 The `pages` GitHub Actions workflow publishes the contents of `simulator/` through GitHub Pages after each push to `main`.
