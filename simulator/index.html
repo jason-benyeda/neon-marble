@@ -10,35 +10,73 @@
   </head>
   <body>
     <main class="game-shell">
+      <div class="column column-left">
+        <section id="timeBlock" class="hud-block">
+          <span>TIME</span><strong id="time">75.0</strong>
+          <div class="time-track"><div id="timeBar"></div></div>
+        </section>
+        <section class="hud-block"><span>SCORE</span><strong id="score">0</strong></section>
+        <section class="hud-block violet"><span>SEED</span><strong id="seed" class="seed-code"></strong></section>
+        <div class="controls">
+          <button id="pauseButton" class="icon-button" type="button" aria-label="Pause">II</button>
+        </div>
+      </div>
+
       <canvas id="arena" width="1024" height="768" aria-label="Neon Marble game arena"></canvas>
 
-      <header class="hud" aria-live="polite">
-        <div class="hud-group">
-          <section class="hud-block"><span>TIME</span><strong id="time">075.0</strong></section>
-          <section class="hud-block"><span>SCORE</span><strong id="score">0</strong></section>
+      <div class="column column-right">
+        <section class="hud-block amber"><span>UPLINK</span><strong id="uplinks" class="pips" role="img"></strong></section>
+        <section class="hud-block pink"><span>LIVES</span><strong id="lives" class="pips" role="img"></strong></section>
+        <p id="message" class="message" aria-live="polite">TILT TO ENTER</p>
+        <div class="controls">
+          <button id="motionButton" class="icon-button" type="button" aria-label="Toggle gyroscope">GYRO</button>
+          <button id="calibrateButton" class="icon-button" type="button" aria-label="Calibrate controls">CAL</button>
         </div>
-        <div class="hud-group">
-          <section class="hud-block"><span>UPLINK</span><strong id="uplinks">0/3</strong></section>
-          <section class="hud-block"><span>LIVES</span><strong id="lives">◆◆◆</strong></section>
-        </div>
-      </header>
-
-      <p id="message" class="message">TILT TO ENTER</p>
-
-      <button id="pauseButton" class="icon-button pause-button" type="button" aria-label="Pause">II</button>
-      <button id="motionButton" class="icon-button motion-button" type="button" aria-label="Enable gyroscope">GYRO</button>
-      <button id="calibrateButton" class="icon-button calibrate-button" type="button" aria-label="Calibrate controls">CAL</button>
+      </div>
 
       <section id="overlay" class="overlay">
-        <div class="panel">
-          <div class="logo"><span>NEON</span><strong>MARBLE</strong></div>
-          <p id="overlayCopy">Tilt, drag, or use arrow keys. Sync all uplinks and reach the exit.</p>
+        <div id="menuPanel" class="panel">
+          <h1 id="title" class="title"></h1>
+          <p id="copy"></p>
+          <div class="seed-row">
+            <span>SEED</span>
+            <strong id="menuSeed"></strong>
+            <button id="favoriteButton" class="star" type="button"></button>
+          </div>
           <button id="primaryButton" class="primary-button" type="button">JACK IN</button>
-          <button id="secondaryButton" class="secondary-button" type="button" hidden>REBOOT</button>
+          <div class="button-row">
+            <button id="shuffleButton" class="secondary-button" type="button">SHUFFLE</button>
+            <button id="restartButton" class="secondary-button" type="button" hidden>REBOOT</button>
+            <button id="newLayoutButton" class="secondary-button" type="button" hidden>NEW LAYOUT</button>
+            <button id="enterSeedButton" class="secondary-button" type="button">ENTER SEED</button>
+            <button id="favoritesButton" class="secondary-button" type="button">FAVORITES</button>
+          </div>
+        </div>
+
+        <form id="seedPanel" class="panel" hidden>
+          <h2 class="title">ENTER SEED</h2>
+          <p id="seedHelp">Up to 8 letters or numbers. Seeds match the iPhone app.</p>
+          <input id="seedInput" type="text" maxlength="8" autocomplete="off" autocapitalize="characters"
+                 spellcheck="false" aria-label="Seed" aria-describedby="seedHelp" />
+          <button class="primary-button" type="submit">LOAD</button>
+          <div class="button-row">
+            <button id="seedCancel" class="secondary-button" type="button">CANCEL</button>
+          </div>
+        </form>
+
+        <div id="favoritesPanel" class="panel" hidden>
+          <h2 class="title">FAVORITES</h2>
+          <p id="favoritesEmpty">Tap the star next to a seed to save its layout here.</p>
+          <div id="favoritesList" class="favorites"></div>
+          <div class="button-row">
+            <button id="favoritesClose" class="secondary-button" type="button">CLOSE</button>
+          </div>
         </div>
       </section>
     </main>
 
+    <script src="level.js"></script>
+    <script src="art.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

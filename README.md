@@ -39,6 +39,8 @@ cd neon-marble
 python3 -m http.server 8080 --directory simulator
 ```
 
-Open <http://localhost:8080>. Use drag controls, WASD/arrow keys, or tap **GYRO** on a supported mobile browser. The simulator has the same timer, lives, checkpoints, hazards, and scoring as the iOS app, on one fixed layout without seeds.
+Open <http://localhost:8080>. Use drag controls, WASD/arrow keys, or tap **GYRO** on a supported mobile browser. The simulator has the same layouts, seeds, favorites, and graphics as the iOS app, so a seed from one works in the other. Favorites are stored in the browser.
+
+`simulator/level.js` is a port of `NeonMarble/Level.swift`. Change both together, or the same seed will give different layouts.
 
 The `pages` GitHub Actions workflow publishes the contents of `simulator/` through GitHub Pages after each push to `main`.
