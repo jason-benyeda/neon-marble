@@ -1,3 +1,4 @@
+import simd
 import SpriteKit
 import UIKit
 
@@ -13,11 +14,18 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
     private unowned let motion: MotionController
     private unowned let events: GameViewModel
-    private var ball: SKShapeNode!
-    private var goal: SKShapeNode!
-    private var checkpointNodes: [SKShapeNode] = []
+    private var ball: SKNode!
+    private var marble: SKSpriteNode!
+    private var trail: SKEmitterNode!
+    private let marbleRotation = SKUniform(name: "u_rotation", matrixFloat3x3: matrix_identity_float3x3)
+    private var marbleOrientation = simd_quatf(angle: 0.6, axis: simd_normalize(simd_float3(1, 0.6, 0.2)))
+    private var lastMarblePosition = CGPoint.zero
+    private var goal: SKNode!
+    private var goalLabel: SKLabelNode!
+    private var checkpointNodes: [SKNode] = []
+    private var level: Level
     private var collectedCheckpoints: Set<String> = []
-    private var spawnPoint = CGPoint(x: 110, y: 105)
+    private var spawnPoint: CGPoint
     private var timeRemaining: TimeInterval = 75
     private var score = 0
     private var lives = 3
@@ -25,13 +33,16 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     private var pointerTilt = CGVector.zero
     private var isUsingPointer = false
     private var hazardCooldown = 0.0
+    private var needsRespawn = false
     private var hudAccumulator = 0.0
 
-    init(size: CGSize, motion: MotionController, events: GameViewModel) {
+    init(level: Level, motion: MotionController, events: GameViewModel) {
+        self.level = level
+        spawnPoint = level.spawn
         self.motion = motion
         self.events = events
-        super.init(size: size)
-        scaleMode = .resizeFill
+        super.init(size: Level.size)
+        scaleMode = .aspectFit
         anchorPoint = .zero
         backgroundColor = UIColor(red: 0.008, green: 0.012, blue: 0.04, alpha: 1)
         physicsWorld.gravity = .zero
@@ -43,6 +54,13 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
+    func load(_ level: Level) {
+        self.level = level
+        spawnPoint = level.spawn
+        collectedCheckpoints.removeAll()
+        buildArena()
+    }
+
     func startNewRun() {
         timeRemaining = 75
         score = 0
@@ -50,21 +68,14 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         lastUpdateTime = nil
         hazardCooldown = 0
         collectedCheckpoints.removeAll()
-        spawnPoint = CGPoint(x: 110, y: 105)
+        spawnPoint = level.spawn
         checkpointNodes.forEach { node in
             node.removeAllActions()
             node.setScale(1)
-            node.alpha = 0.72
+            node.alpha = 1
             node.physicsBody?.categoryBitMask = Category.checkpoint
-            node.run(.repeatForever(.sequence([
-                .fadeAlpha(to: 1, duration: 0.7),
-                .fadeAlpha(to: 0.45, duration: 0.7)
-            ])))
         }
-        goal.removeAllActions()
-        goal.setScale(1)
-        goal.alpha = 0.45
-        goal.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 4)))
+        setGoalUnlocked(false)
         resetMarble()
         events.update(timeRemaining: timeRemaining, score: score, lives: lives, checkpoints: 0)
     }
@@ -87,7 +98,8 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         hudAccumulator += delta
 
         let input = isUsingPointer ? pointerTilt : motion.tilt
-        let strength = 1250.0
+        // SpriteKit gravity is in m/s² at roughly 150 points per metre.
+        let strength = 9.0
         physicsWorld.gravity = CGVector(dx: input.dx * strength, dy: -input.dy * strength)
 
         if timeRemaining <= 0 {
@@ -106,6 +118,30 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
                 checkpoints: collectedCheckpoints.count
             )
         }
+    }
+
+    override func didSimulatePhysics() {
+        if needsRespawn {
+            resetMarble()
+        }
+
+        // The shader does the rolling, so cancel the body's own flat spin.
+        marble.zRotation = -ball.zRotation
+
+        let dx = Float(ball.position.x - lastMarblePosition.x)
+        let dy = Float(ball.position.y - lastMarblePosition.y)
+        lastMarblePosition = ball.position
+        let distance = (dx * dx + dy * dy).squareRoot()
+
+        // A jump this large is a respawn, not a roll.
+        if distance > 0.01, distance < 100 {
+            let roll = simd_quatf(angle: distance / 18, axis: simd_float3(-dy, dx, 0) / distance)
+            marbleOrientation = simd_normalize(roll * marbleOrientation)
+        }
+        marbleRotation.matrixFloat3x3Value = simd_float3x3(marbleOrientation.inverse)
+
+        let velocity = ball.physicsBody?.velocity ?? .zero
+        trail.particleBirthRate = min(90, hypot(velocity.dx, velocity.dy) * 0.3)
     }
 
     func didBegin(_ contact: SKPhysicsContact) {
@@ -149,73 +185,61 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
     private func buildArena() {
         removeAllChildren()
+        checkpointNodes.removeAll()
+        needsRespawn = false
 
-        buildGrid()
-        addBoundary()
+        let boundary = [
+            CGRect(centerX: 512, centerY: 34, width: 960, height: 22),
+            CGRect(centerX: 512, centerY: 734, width: 960, height: 22),
+            CGRect(centerX: 34, centerY: 384, width: 22, height: 720),
+            CGRect(centerX: 990, centerY: 384, width: 22, height: 720)
+        ]
+        (level.walls + boundary).forEach(addWallBody)
 
-        addWall(x: 270, y: 185, width: 28, height: 278)
-        addWall(x: 500, y: 350, width: 460, height: 28)
-        addWall(x: 770, y: 565, width: 28, height: 260)
-        addWall(x: 145, y: 455, width: 190, height: 24)
-        addWall(x: 530, y: 610, width: 300, height: 24)
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let floor = SKSpriteNode(texture: ArenaArt.floor(
+            size: size,
+            walls: level.walls + boundary,
+            route: [level.spawn] + level.uplinks + [level.exit]
+        ), size: size)
+        floor.position = center
+        floor.zPosition = -10
+        addChild(floor)
 
-        addHazard(at: CGPoint(x: 370, y: 155), radius: 34)
-        addHazard(at: CGPoint(x: 620, y: 480), radius: 31)
-        addHazard(at: CGPoint(x: 875, y: 600), radius: 36)
-        addHazard(at: CGPoint(x: 430, y: 570), radius: 24)
+        let walls = SKSpriteNode(
+            texture: ArenaArt.walls(
+                size: size,
+                frame: CGRect(x: 23, y: 23, width: 978, height: 722),
+                thickness: 22,
+                inner: level.walls
+            ),
+            size: size
+        )
+        walls.position = center
+        walls.zPosition = 10
+        addChild(walls)
 
-        addCheckpoint(at: CGPoint(x: 360, y: 405), identifier: "A")
-        addCheckpoint(at: CGPoint(x: 685, y: 430), identifier: "B")
-        addCheckpoint(at: CGPoint(x: 855, y: 680), identifier: "C")
+        for hazard in level.hazards {
+            addHazard(at: hazard.position, radius: hazard.radius)
+        }
+        for (position, identifier) in zip(level.uplinks, ["A", "B", "C"]) {
+            addCheckpoint(at: position, identifier: identifier)
+        }
         addGoal()
         addBall()
 
         let startLabel = SKLabelNode(fontNamed: "Menlo-Bold")
         startLabel.text = "SPAWN"
         startLabel.fontSize = 11
-        startLabel.fontColor = .cyan.withAlphaComponent(0.6)
-        startLabel.position = CGPoint(x: 110, y: 66)
+        startLabel.fontColor = ArenaArt.cyan.withAlphaComponent(0.6)
+        startLabel.position = CGPoint(x: level.spawn.x, y: level.spawn.y - 39)
         addChild(startLabel)
     }
 
-    private func buildGrid() {
-        let grid = SKNode()
-        grid.zPosition = -10
-
-        for x in stride(from: 40.0, through: 984.0, by: 40) {
-            let line = SKShapeNode(rectOf: CGSize(width: 1, height: 688))
-            line.position = CGPoint(x: x, y: 384)
-            line.fillColor = UIColor.cyan.withAlphaComponent(0.04)
-            line.strokeColor = .clear
-            grid.addChild(line)
-        }
-
-        for y in stride(from: 40.0, through: 728.0, by: 40) {
-            let line = SKShapeNode(rectOf: CGSize(width: 944, height: 1))
-            line.position = CGPoint(x: 512, y: y)
-            line.fillColor = UIColor.magenta.withAlphaComponent(0.04)
-            line.strokeColor = .clear
-            grid.addChild(line)
-        }
-
-        addChild(grid)
-    }
-
-    private func addBoundary() {
-        addWall(x: 512, y: 34, width: 960, height: 22)
-        addWall(x: 512, y: 734, width: 960, height: 22)
-        addWall(x: 34, y: 384, width: 22, height: 720)
-        addWall(x: 990, y: 384, width: 22, height: 720)
-    }
-
-    private func addWall(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) {
-        let wall = SKShapeNode(rectOf: CGSize(width: width, height: height), cornerRadius: 4)
-        wall.position = CGPoint(x: x, y: y)
-        wall.fillColor = UIColor(red: 0.02, green: 0.06, blue: 0.12, alpha: 1)
-        wall.strokeColor = .cyan
-        wall.lineWidth = 2
-        wall.glowWidth = 5
-        wall.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width: width, height: height))
+    private func addWallBody(_ rect: CGRect) {
+        let wall = SKNode()
+        wall.position = CGPoint(x: rect.midX, y: rect.midY)
+        wall.physicsBody = SKPhysicsBody(rectangleOf: rect.size)
         wall.physicsBody?.isDynamic = false
         wall.physicsBody?.categoryBitMask = Category.wall
         wall.physicsBody?.restitution = 0.18
@@ -224,14 +248,10 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func addBall() {
-        ball = SKShapeNode(circleOfRadius: 18)
+        ball = SKNode()
         ball.position = spawnPoint
         ball.zPosition = 20
-        ball.fillColor = .white
-        ball.strokeColor = .cyan
-        ball.lineWidth = 2
-        ball.glowWidth = 8
-        ball.physicsBody = SKPhysicsBody(circleOfRadius: 17)
+        ball.physicsBody = SKPhysicsBody(circleOfRadius: Level.marbleRadius)
         ball.physicsBody?.categoryBitMask = Category.ball
         ball.physicsBody?.contactTestBitMask = Category.hazard | Category.goal | Category.checkpoint
         ball.physicsBody?.collisionBitMask = Category.wall
@@ -240,74 +260,182 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         ball.physicsBody?.linearDamping = 0.65
         ball.physicsBody?.angularDamping = 0.45
         ball.physicsBody?.allowsRotation = true
+        ball.physicsBody?.usesPreciseCollisionDetection = true
         addChild(ball)
+        lastMarblePosition = spawnPoint
 
-        let core = SKShapeNode(circleOfRadius: 8)
-        core.fillColor = .magenta
-        core.strokeColor = .clear
-        core.glowWidth = 6
-        ball.addChild(core)
+        marble = SKSpriteNode(texture: ArenaArt.blank, size: CGSize(width: 38, height: 38))
+        marble.shader = ArenaArt.marbleShader(rotation: marbleRotation)
+        marble.zPosition = 2
+        ball.addChild(marble)
+
+        ball.addChild(makeGlow(color: ArenaArt.cyan, radius: 62, alpha: 0.55))
+
+        trail = SKEmitterNode()
+        trail.particleTexture = ArenaArt.glow
+        trail.particleBirthRate = 0
+        trail.particleLifetime = 0.5
+        trail.particleSize = CGSize(width: 30, height: 30)
+        trail.particleScaleSpeed = -1.6
+        trail.particleAlpha = 0.4
+        trail.particleAlphaSpeed = -0.8
+        trail.particleColor = ArenaArt.cyan
+        trail.particleColorBlendFactor = 1
+        trail.particleBlendMode = .add
+        trail.targetNode = self
+        ball.addChild(trail)
     }
 
     private func addHazard(at point: CGPoint, radius: CGFloat) {
-        let hazard = SKShapeNode(circleOfRadius: radius)
+        let hazard = SKNode()
         hazard.position = point
         hazard.zPosition = 5
-        hazard.fillColor = UIColor.magenta.withAlphaComponent(0.22)
-        hazard.strokeColor = .magenta
-        hazard.lineWidth = 3
-        hazard.glowWidth = 8
-        hazard.physicsBody = SKPhysicsBody(circleOfRadius: radius * 0.72)
+        hazard.physicsBody = SKPhysicsBody(circleOfRadius: radius * Level.hazardHitScale)
         hazard.physicsBody?.isDynamic = false
         hazard.physicsBody?.categoryBitMask = Category.hazard
         addChild(hazard)
 
-        let pulse = SKAction.sequence([
-            .group([.scale(to: 1.12, duration: 0.55), .fadeAlpha(to: 0.45, duration: 0.55)]),
-            .group([.scale(to: 0.92, duration: 0.55), .fadeAlpha(to: 0.95, duration: 0.55)])
-        ])
-        hazard.run(.repeatForever(pulse))
+        let glow = makeGlow(color: ArenaArt.magenta, radius: radius * 2.3, alpha: 0.6)
+        glow.run(.repeatForever(.sequence([
+            .fadeAlpha(to: 0.3, duration: 0.55),
+            .fadeAlpha(to: 0.7, duration: 0.55)
+        ])))
+        hazard.addChild(glow)
+
+        let vortex = SKSpriteNode(texture: ArenaArt.vortex(radius: radius - 4, color: ArenaArt.magenta, arms: 5))
+        vortex.zPosition = 1
+        vortex.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 1.8)))
+        hazard.addChild(vortex)
+
+        let saw = SKSpriteNode(texture: ArenaArt.sawRing(radius: radius, color: ArenaArt.magenta))
+        saw.zPosition = 2
+        saw.run(.repeatForever(.rotate(byAngle: -.pi * 2, duration: 5)))
+        hazard.addChild(saw)
     }
 
     private func addCheckpoint(at point: CGPoint, identifier: String) {
-        let ring = SKShapeNode(circleOfRadius: 22)
-        ring.position = point
-        ring.name = identifier
-        ring.zPosition = 3
-        ring.fillColor = UIColor.yellow.withAlphaComponent(0.08)
-        ring.strokeColor = .yellow
-        ring.lineWidth = 2
-        ring.glowWidth = 5
-        ring.alpha = 0.72
-        ring.physicsBody = SKPhysicsBody(circleOfRadius: 20)
-        ring.physicsBody?.isDynamic = false
-        ring.physicsBody?.categoryBitMask = Category.checkpoint
-        addChild(ring)
-        checkpointNodes.append(ring)
-        ring.run(.repeatForever(.sequence([.fadeAlpha(to: 1, duration: 0.7), .fadeAlpha(to: 0.45, duration: 0.7)])))
+        let uplink = SKNode()
+        uplink.position = point
+        uplink.name = identifier
+        uplink.zPosition = 3
+        uplink.physicsBody = SKPhysicsBody(circleOfRadius: 20)
+        uplink.physicsBody?.isDynamic = false
+        uplink.physicsBody?.categoryBitMask = Category.checkpoint
+        addChild(uplink)
+        checkpointNodes.append(uplink)
+
+        let glow = makeGlow(color: ArenaArt.amber, radius: 60, alpha: 0.5)
+        glow.run(.repeatForever(.sequence([
+            .fadeAlpha(to: 0.6, duration: 0.7),
+            .fadeAlpha(to: 0.25, duration: 0.7)
+        ])))
+        uplink.addChild(glow)
+
+        let pad = SKSpriteNode(texture: ArenaArt.uplinkPad(radius: 22, color: ArenaArt.amber))
+        pad.zPosition = 1
+        uplink.addChild(pad)
+
+        let ring = SKSpriteNode(
+            texture: ArenaArt.segmentedRing(radius: 30, color: ArenaArt.amber, segments: 3, width: 2)
+        )
+        ring.zPosition = 1
+        ring.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 6)))
+        uplink.addChild(ring)
+
+        let label = SKLabelNode(fontNamed: "Menlo-Bold")
+        label.text = identifier
+        label.fontSize = 20
+        label.fontColor = .white
+        label.verticalAlignmentMode = .center
+        label.horizontalAlignmentMode = .center
+        label.zPosition = 2
+        uplink.addChild(label)
     }
 
     private func addGoal() {
-        goal = SKShapeNode(circleOfRadius: 42)
-        goal.position = CGPoint(x: 928, y: 678)
+        goal = SKNode()
+        goal.position = level.exit
         goal.zPosition = 4
-        goal.fillColor = UIColor.cyan.withAlphaComponent(0.04)
-        goal.strokeColor = .cyan
-        goal.lineWidth = 4
-        goal.glowWidth = 10
-        goal.alpha = 0.45
         goal.physicsBody = SKPhysicsBody(circleOfRadius: 35)
         goal.physicsBody?.isDynamic = false
         goal.physicsBody?.categoryBitMask = Category.goal
         addChild(goal)
-        goal.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 4)))
 
-        let label = SKLabelNode(fontNamed: "Menlo-Bold")
-        label.text = "EXIT"
-        label.fontSize = 11
-        label.fontColor = .cyan
-        label.verticalAlignmentMode = .center
-        goal.addChild(label)
+        goal.addChild(makeGlow(color: ArenaArt.cyan, radius: 90, alpha: 0.6))
+
+        let vortex = SKSpriteNode(texture: ArenaArt.vortex(radius: 34, color: ArenaArt.cyan, arms: 7))
+        vortex.zPosition = 1
+        vortex.run(.repeatForever(.rotate(byAngle: .pi * 2, duration: 3)))
+        goal.addChild(vortex)
+
+        let ring = SKSpriteNode(
+            texture: ArenaArt.segmentedRing(radius: 39, color: ArenaArt.cyan, segments: 8, width: 4)
+        )
+        ring.zPosition = 2
+        ring.run(.repeatForever(.rotate(byAngle: -.pi * 2, duration: 8)))
+        goal.addChild(ring)
+
+        goalLabel = SKLabelNode(fontNamed: "Menlo-Bold")
+        goalLabel.fontSize = 15
+        goalLabel.fontColor = .white
+        goalLabel.verticalAlignmentMode = .center
+        goalLabel.zPosition = 3
+        goal.addChild(goalLabel)
+        setGoalUnlocked(false)
+    }
+
+    private func setGoalUnlocked(_ unlocked: Bool) {
+        goal.removeAllActions()
+        goal.setScale(1)
+        goal.alpha = unlocked ? 1 : 0.5
+        goalLabel.text = unlocked ? "EXIT" : "LOCK"
+        guard unlocked else { return }
+        goal.run(.repeatForever(.sequence([
+            .scale(to: 1.1, duration: 0.45),
+            .scale(to: 1, duration: 0.45)
+        ])))
+    }
+
+    private func makeGlow(color: UIColor, radius: CGFloat, alpha: CGFloat) -> SKSpriteNode {
+        let glow = SKSpriteNode(texture: ArenaArt.glow, size: CGSize(width: radius * 2, height: radius * 2))
+        glow.color = color
+        glow.colorBlendFactor = 1
+        glow.blendMode = .add
+        glow.alpha = alpha
+        return glow
+    }
+
+    /// A shockwave and a spray of sparks.
+    private func burst(at point: CGPoint, color: UIColor) {
+        let wave = SKSpriteNode(texture: ArenaArt.shockwave, size: CGSize(width: 40, height: 40))
+        wave.position = point
+        wave.zPosition = 15
+        wave.color = color
+        wave.colorBlendFactor = 1
+        wave.blendMode = .add
+        addChild(wave)
+        wave.run(.sequence([
+            .group([.scale(to: 5, duration: 0.45), .fadeOut(withDuration: 0.45)]),
+            .removeFromParent()
+        ]))
+
+        let sparks = SKEmitterNode()
+        sparks.position = point
+        sparks.zPosition = 16
+        sparks.particleTexture = ArenaArt.glow
+        sparks.particleBirthRate = 900
+        sparks.numParticlesToEmit = 45
+        sparks.particleLifetime = 0.6
+        sparks.particleSize = CGSize(width: 14, height: 14)
+        sparks.particleSpeed = 210
+        sparks.particleSpeedRange = 160
+        sparks.emissionAngleRange = .pi * 2
+        sparks.particleAlphaSpeed = -1.6
+        sparks.particleColor = color
+        sparks.particleColorBlendFactor = 1
+        sparks.particleBlendMode = .add
+        addChild(sparks)
+        sparks.run(.sequence([.wait(forDuration: 1), .removeFromParent()]))
     }
 
     private func collect(_ node: SKNode?) {
@@ -318,14 +446,12 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         node?.physicsBody?.categoryBitMask = 0
         node?.removeAllActions()
         node?.run(.group([.scale(to: 1.6, duration: 0.2), .fadeOut(withDuration: 0.2)]))
+        burst(at: spawnPoint, color: ArenaArt.amber)
         events.showMessage("UPLINK \(name) SYNCED")
 
         if collectedCheckpoints.count == checkpointNodes.count {
-            goal.alpha = 1
-            goal.run(.repeatForever(.sequence([
-                .group([.scale(to: 1.1, duration: 0.45), .fadeAlpha(to: 0.75, duration: 0.45)]),
-                .group([.scale(to: 1, duration: 0.45), .fadeAlpha(to: 1, duration: 0.45)])
-            ])))
+            setGoalUnlocked(true)
+            burst(at: goal.position, color: ArenaArt.cyan)
             events.showMessage("EXIT UNLOCKED")
         }
     }
@@ -348,8 +474,10 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
             return
         }
 
+        burst(at: ball.position, color: ArenaArt.magenta)
         events.showMessage("IMPACT // RESETTING")
-        resetMarble()
+        // SpriteKit discards position changes made during a contact callback.
+        needsRespawn = true
     }
 
     private func attemptGoal() {
@@ -369,8 +497,15 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     }
 
     private func resetMarble() {
+        needsRespawn = false
         ball.removeAllActions()
         ball.position = spawnPoint
         resetMarbleVelocity()
+    }
+}
+
+private extension CGRect {
+    init(centerX: CGFloat, centerY: CGFloat, width: CGFloat, height: CGFloat) {
+        self.init(x: centerX - width / 2, y: centerY - height / 2, width: width, height: height)
     }
 }
