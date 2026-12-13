@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#02061a" />
+    <title>Neon Marble Simulator</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2212%22 fill=%22%2300eaff%22/><circle cx=%2216%22 cy=%2216%22 r=%226%22 fill=%22%23ff169f%22/></svg>" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="arena" width="1024" height="768" aria-label="Neon Marble game arena"></canvas>
+
+      <header class="hud" aria-live="polite">
+        <div class="hud-group">
+          <section class="hud-block"><span>TIME</span><strong id="time">075.0</strong></section>
+          <section class="hud-block"><span>SCORE</span><strong id="score">0</strong></section>
+        </div>
+        <div class="hud-group">
+          <section class="hud-block"><span>UPLINK</span><strong id="uplinks">0/3</strong></section>
+          <section class="hud-block"><span>LIVES</span><strong id="lives">◆◆◆</strong></section>
+        </div>
+      </header>
+
+      <p id="message" class="message">TILT TO ENTER</p>
+
+      <button id="pauseButton" class="icon-button pause-button" type="button" aria-label="Pause">II</button>
+      <button id="motionButton" class="icon-button motion-button" type="button" aria-label="Enable gyroscope">GYRO</button>
+      <button id="calibrateButton" class="icon-button calibrate-button" type="button" aria-label="Calibrate controls">CAL</button>
+
+      <section id="overlay" class="overlay">
+        <div class="panel">
+          <div class="logo"><span>NEON</span><strong>MARBLE</strong></div>
+          <p id="overlayCopy">Tilt, drag, or use arrow keys. Sync all uplinks and reach the exit.</p>
+          <button id="primaryButton" class="primary-button" type="button">JACK IN</button>
+          <button id="secondaryButton" class="secondary-button" type="button" hidden>REBOOT</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

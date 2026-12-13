@@ -19,3 +19,18 @@ The app launches in landscape mode. Hold the phone level, tap **Jack In**, then 
 - **Hazard:** Lose one life, three seconds, and respawn at the latest checkpoint
 
 The project uses SwiftUI and SpriteKit with no third-party dependencies or external assets.
+
+## Browser simulator
+
+The repository includes a dependency-free browser build under [`simulator/`](./simulator).
+
+From macOS or Linux:
+
+```sh
+cd neon-marble
+python3 -m http.server 8080 --directory simulator
+```
+
+Open <http://localhost:8080>. Use drag controls, WASD/arrow keys, or tap **GYRO** on a supported mobile browser. The simulator mirrors the iOS arena, timer, lives, checkpoints, hazards, and scoring.
+
+The `pages` GitHub Actions workflow publishes the contents of `simulator/` through GitHub Pages after each push to `main`.
