@@ -6,6 +6,18 @@ struct ContentView: View {
     @State private var isEnteringSeed = false
     @State private var seedEntry = ""
     @State private var isShowingFavorites = false
+    #if DEBUG
+    @State private var isTuning = false
+
+    private var tuneButton: some View {
+        Button { isTuning = true } label: {
+            Label("Tune", systemImage: "slider.horizontal.3")
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .frame(minHeight: 40)
+        }
+        .tint(.cyan)
+    }
+    #endif
 
     // These are shared browser resources copied into the bundle outside Assets.xcassets.
     private static let horizon = bundledArtwork("horizon", extension: "jpg")
@@ -83,6 +95,11 @@ struct ContentView: View {
                 resultOverlay
             }
         }
+        #if DEBUG
+        .sheet(isPresented: $isTuning) {
+            TuningView(settings: $viewModel.physics)
+        }
+        #endif
         .alert("Enter a seed", isPresented: $isEnteringSeed) {
             TextField("Seed", text: $seedEntry)
                 .textInputAutocapitalization(.characters)
@@ -195,6 +212,9 @@ struct ContentView: View {
                 HStack(spacing: 18) {
                     enterSeedButton
                     favoritesButton
+                    #if DEBUG
+                    tuneButton
+                    #endif
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -214,6 +234,9 @@ struct ContentView: View {
                 viewModel.resume()
             }
             HStack(spacing: 28) {
+                #if DEBUG
+                tuneButton
+                #endif
                 secondaryButton("REBOOT") { viewModel.restart() }
                 secondaryButton("NEW LAYOUT") { viewModel.startNewLayout() }
             }

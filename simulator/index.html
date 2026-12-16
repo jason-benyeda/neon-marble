@@ -78,7 +78,32 @@
       </section>
     </main>
 
+    <button id="tuneButton" class="icon-button" type="button" hidden>TUNE</button>
+    <dialog id="tuner" aria-labelledby="tuningTitle">
+      <header>
+        <div><small>DEBUG</small><h2 id="tuningTitle">Physics lab</h2></div>
+        <button id="closeTuner" type="button" aria-label="Close tuning panel">×</button>
+      </header>
+      <div class="meters">
+        <div>Speed <b id="speed">0</b> pt/s</div>
+        <div>Pull <b id="force">0.0%</b></div>
+      </div>
+      <section class="sliders">
+        <h3>Steering</h3>
+        <p>Sensitivity and dead zone affect tilt and drag. Acceleration also affects keys.</p>
+      </section>
+      <section class="sliders"><h3>Marble</h3></section>
+      <section class="sliders"><h3>Vortexes</h3></section>
+      <label class="show-zones"><input id="zones" type="checkbox"> Show pull radius</label>
+      <div class="lab-actions">
+        <button id="retrySeed" type="button">Replay seed</button>
+        <button id="resetTuning" type="button">Reset defaults</button>
+      </div>
+      <footer>Saved in this browser for debug play only.</footer>
+    </dialog>
     <script src="level.js"></script>
+    <script src="physics.js"></script>
+    <script src="tuning.js"></script>
     <script src="art.js"></script>
     <script src="app.js"></script>
   </body>

@@ -14,6 +14,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
     private unowned let motion: MotionController
     private unowned let events: GameViewModel
+    private var wallBodies: [SKPhysicsBody] = []
     private var ball: SKNode!
     private var marble: SKSpriteNode!
     private var trail: SKEmitterNode!
@@ -98,10 +99,15 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         hazardCooldown = max(0, hazardCooldown - delta)
         hudAccumulator += delta
 
-        let input = isUsingPointer ? pointerTilt : motion.tilt
-        // SpriteKit gravity is in m/s² at roughly 150 points per metre.
-        let strength = 9.0
-        physicsWorld.gravity = CGVector(dx: input.dx * strength, dy: -input.dy * strength)
+        let settings = events.physics
+        let input = settings.analog(isUsingPointer ? pointerTilt : motion.tilt)
+        let pull = hazardCooldown > 0 ? CGVector.zero : settings.attraction(at: ball.position, in: level)
+        let steering = Physics.steeringStrength * settings.acceleration / 100
+        let fullTilt = Physics.steeringStrength * Physics.inputLimit
+        physicsWorld.gravity = CGVector(
+            dx: input.dx * steering + pull.dx * fullTilt,
+            dy: -input.dy * steering + pull.dy * fullTilt
+        )
 
         if timeRemaining <= 0 {
             timeRemaining = 0
@@ -171,6 +177,14 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        releasePointer()
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        releasePointer()
+    }
+
+    func releasePointer() {
         pointerTilt = .zero
         isUsingPointer = false
     }
@@ -178,13 +192,16 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     private func setPointerTilt(from touches: Set<UITouch>) {
         guard let location = touches.first?.location(in: self), events.phase == .playing else { return }
         isUsingPointer = true
+        let limit = Physics.inputLimit
         pointerTilt = CGVector(
-            dx: max(-0.55, min(0.55, (location.x - size.width / 2) / (size.width / 2))),
-            dy: max(-0.55, min(0.55, (size.height / 2 - location.y) / (size.height / 2)))
+            dx: max(-limit, min(limit, (location.x - size.width / 2) / (size.width / 2))),
+            dy: max(-limit, min(limit, (size.height / 2 - location.y) / (size.height / 2)))
         )
     }
 
     private func buildArena() {
+        physicsWorld.gravity = .zero
+        wallBodies.removeAll()
         removeAllChildren()
         checkpointNodes.removeAll()
         needsRespawn = false
@@ -243,9 +260,16 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         wall.physicsBody = SKPhysicsBody(rectangleOf: rect.size)
         wall.physicsBody?.isDynamic = false
         wall.physicsBody?.categoryBitMask = Category.wall
-        wall.physicsBody?.restitution = 0.18
+        if let body = wall.physicsBody { wallBodies.append(body) }
         wall.physicsBody?.friction = 0.32
         addChild(wall)
+    }
+
+    func applyMaterial() {
+        let settings = events.physics
+        ball.physicsBody?.linearDamping = 0.65 * settings.damping / 100
+        ball.physicsBody?.restitution = settings.bounce / 100
+        for wall in wallBodies { wall.restitution = 0.18 * settings.bounce / 15 }
     }
 
     private func addBall() {
@@ -257,8 +281,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         ball.physicsBody?.contactTestBitMask = Category.hazard | Category.goal | Category.checkpoint
         ball.physicsBody?.collisionBitMask = Category.wall
         ball.physicsBody?.mass = 0.8
-        ball.physicsBody?.restitution = 0.15
-        ball.physicsBody?.linearDamping = 0.65
+        applyMaterial()
         ball.physicsBody?.angularDamping = 0.45
         ball.physicsBody?.allowsRotation = true
         ball.physicsBody?.usesPreciseCollisionDetection = true

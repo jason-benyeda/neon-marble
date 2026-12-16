@@ -44,3 +44,24 @@ Open <http://localhost:8080>. Use drag controls, WASD/arrow keys, or tap **GYRO*
 `simulator/level.js` is a port of `NeonMarble/Level.swift`. Change both together, or the same seed will give different layouts.
 
 The `pages` GitHub Actions workflow publishes the contents of `simulator/` through GitHub Pages after each push to `main`.
+
+## Vortex pull and debug controls
+
+Pink vortexes pull the marble toward their centers within 105 arena points. The pull grows quadratically as you approach the damage radius, up to 6% of the original full steering acceleration. Walls block it. Overlapping vortexes share the same cap, and respawns get one second without pull.
+
+- **Browser** — Open <http://localhost:8080/?debug=1> with the server above. Adjust sliders beside the game on wide screens. On smaller screens, **Tune** pauses the run until you close the panel. **Replay seed** starts the same layout from the beginning. **Show pull radius** draws distance guides, including areas shielded by walls.
+- **iPhone** — Run the Debug configuration in Xcode. Tap **Tune** on the title or pause screen, adjust the sliders, then tap **Done**. Resume the run or use **Reboot** to compare settings on the same layout.
+
+Debug settings save locally. **Reset defaults** restores the original slider values. The normal browser URL and iPhone Release build always use the defaults.
+
+| Setting | Default | Effect |
+| --- | ---: | --- |
+| Acceleration | 100% | Changes steering force for every control method. |
+| Sensitivity | 100% | Scales tilt and drag input outside the dead zone. |
+| Dead zone | 0% | Ignores a fraction of analog travel around neutral. Keys are unaffected. |
+| Rolling resistance | 100% | Changes how quickly the marble coasts to a stop. |
+| Wall bounce | 15% | Controls rebound on impact. |
+| Vortex pull | 6% | Sets maximum inward acceleration. Set to zero to disable it. |
+| Pull radius | 105 pt | Sets the distance from each vortex center where the pull starts. |
+
+Run the physics checks from the repository root with `node --test tests/physics.test.js`.

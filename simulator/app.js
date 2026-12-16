@@ -5,6 +5,11 @@
   const canvas = $("#arena");
   const ctx = canvas.getContext("2d");
   const overlay = $("#overlay");
+  const tuning = { ...NeonPhysics.defaults };
+  const debug = new URLSearchParams(location.search).get("debug") === "1";
+  const noPull = { x: 0, y: 0 };
+  let pull = noPull;
+  let tuner;
 
   const { width: WIDTH, height: HEIGHT } = NeonLevel.SIZE;
   const BALL_RADIUS = NeonLevel.MARBLE_RADIUS;
@@ -175,12 +180,14 @@
 
   function showPanel(id) {
     $(".game-shell").classList.toggle("ready", phase === "ready" && id === "#menuPanel");
+    if (debug) document.body.append($("#tuneButton"));
     overlay.classList.remove("hidden");
     $(".column-left").inert = $(".column-right").inert = true;
     ["#menuPanel", "#seedPanel", "#favoritesPanel"].forEach(panel => { $(panel).hidden = panel !== id; });
   }
 
   function hideMenu() {
+    if (debug) $(".column-left .controls").prepend($("#tuneButton"));
     overlay.classList.add("hidden");
     $(".column-left").inert = $(".column-right").inert = false;
   }
@@ -246,6 +253,8 @@
 
   function pause() {
     if (phase !== "playing") return;
+    keys.clear();
+    releasePointer();
     phase = "paused";
     showMenu();
   }
@@ -258,6 +267,7 @@
   }
 
   function respawn() {
+    pull = noPull;
     ball = { x: spawn.x, y: spawn.y, vx: 0, vy: 0 };
   }
 
@@ -292,8 +302,8 @@
 
     const velocityAlongNormal = ball.vx * nx + ball.vy * ny;
     if (velocityAlongNormal < 0) {
-      ball.vx -= 1.15 * velocityAlongNormal * nx;
-      ball.vy -= 1.15 * velocityAlongNormal * ny;
+      ball.vx -= (1 + tuning.bounce / 100) * velocityAlongNormal * nx;
+      ball.vy -= (1 + tuning.bounce / 100) * velocityAlongNormal * ny;
     }
   }
 
@@ -329,8 +339,8 @@
   }
 
   function getInput() {
-    if (gyroActive) return gyroInput;
-    if (pointerActive) return pointerInput;
+    if (gyroActive) return NeonPhysics.analog(gyroInput, 1, tuning);
+    if (pointerActive) return NeonPhysics.analog(pointerInput, 0.55, tuning);
 
     let x = 0;
     let y = 0;
@@ -357,31 +367,31 @@
     }
 
     const input = getInput();
-    const acceleration = 760;
     const previous = { x: ball.x, y: ball.y };
-    ball.vx += input.x * acceleration * delta;
-    ball.vy += input.y * acceleration * delta;
-    ball.vx *= Math.pow(0.985, delta * 60);
-    ball.vy *= Math.pow(0.985, delta * 60);
-    ball.x += ball.vx * delta;
-    ball.y += ball.vy * delta;
-    walls.forEach(hitWall);
+    // Bound travel between collision checks even with high acceleration and no drag.
+    const speed = Math.hypot(ball.vx, ball.vy);
+    const steps = Math.max(1, Math.ceil((speed + 100) * delta / BALL_RADIUS));
+    for (let i = 0; i < steps; i++) {
+      pull = hazardCooldown > 0 ? noPull : NeonPhysics.attraction(ball, level, tuning);
+      NeonPhysics.advance(ball, input, pull, tuning, delta / steps);
+      walls.forEach(hitWall);
+      if (hazardCooldown <= 0 && hazards.some(h => touches(h, h.radius * NeonLevel.HAZARD_HIT_SCALE))) {
+        hitHazard();
+        updateHud();
+        return;
+      }
+      checkpoints.forEach(checkpoint => {
+        if (!checkpoint.collected && touches(checkpoint, UPLINK_RADIUS)) collectCheckpoint(checkpoint);
+      });
+      if (allCollected() && touches(level.exit, EXIT_RADIUS)) {
+        score += Math.ceil(timeRemaining) * 100;
+        finish(true);
+        return;
+      }
+    }
 
     marble.roll(ball.x - previous.x, ball.y - previous.y);
     if (Math.hypot(ball.vx, ball.vy) > 40) trail.push({ x: ball.x, y: ball.y, life: 1 });
-
-    if (hazards.some(hazard => touches(hazard, hazard.radius * NeonLevel.HAZARD_HIT_SCALE))) hitHazard();
-    if (phase !== "playing") return;
-
-    checkpoints.forEach(checkpoint => {
-      if (!checkpoint.collected && touches(checkpoint, UPLINK_RADIUS)) collectCheckpoint(checkpoint);
-    });
-
-    if (allCollected() && touches(level.exit, EXIT_RADIUS)) {
-      score += Math.ceil(timeRemaining) * 100;
-      finish(true);
-      return;
-    }
 
     updateHud();
   }
@@ -440,6 +450,19 @@
     ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
     ctx.drawImage(arenaImage, 0, 0, WIDTH, HEIGHT);
     drawSprite(art.spawnRing, level.spawn.x, level.spawn.y, { alpha: 0.72 });
+
+    if (tuner?.showZones && tuning.pull > 0) {
+      ctx.save();
+      ctx.strokeStyle = "#ff71b799";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      for (const hazard of hazards) {
+        ctx.beginPath();
+        ctx.arc(hazard.x, hazard.y, tuning.reach, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     const pulse = period => 0.5 + 0.5 * Math.sin(clock * TAU / period);
 
@@ -502,6 +525,7 @@
     const delta = lastTime ? Math.min((timestamp - lastTime) / 1000, 0.033) : 0;
     lastTime = timestamp;
     update(delta);
+    tuner?.sample(timestamp, ball, pull);
     updateEffects(delta);
     draw();
     requestAnimationFrame(frame);
@@ -509,14 +533,16 @@
 
   // MARK: Controls
 
+  function resume() {
+    if (phase !== "paused") return;
+    phase = "playing";
+    hideMenu();
+    document.activeElement?.blur();
+    setMessage("LINK RESTORED");
+  }
+
   $("#primaryButton").addEventListener("click", () => {
-    if (phase === "paused") {
-      phase = "playing";
-      hideMenu();
-      document.activeElement?.blur();
-      setMessage("LINK RESTORED");
-      return;
-    }
+    if (phase === "paused") return resume();
     if (phase !== "ready") loadLevel(NeonLevel.randomSeed());
     startRun();
   });
@@ -569,6 +595,10 @@
     // Leave typing and browser shortcuts alone.
     if (phase !== "playing" || event.metaKey || event.ctrlKey || event.altKey) return;
     if (!steeringKeys.includes(event.code)) return;
+    if (event.target instanceof HTMLInputElement && event.target.type === "range") {
+      if (event.code.startsWith("Arrow")) return;
+      event.target.blur();
+    }
     event.preventDefault();
     keys.add(event.code);
   });
@@ -659,6 +689,17 @@
     draw();
   }).observe(canvas);
 
+  if (debug) {
+    tuner = createTuner(tuning, {
+      pause: () => {
+        if (phase !== "playing") return false;
+        pause();
+        return true;
+      },
+      resume,
+      restart: startRun
+    });
+  }
   loadLevel(NeonLevel.randomSeed());
   resizeCanvas();
   showMenu();

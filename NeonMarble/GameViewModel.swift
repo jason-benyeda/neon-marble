@@ -23,6 +23,17 @@ final class GameViewModel: ObservableObject {
     /// Saved seeds, newest first.
     @Published private(set) var favorites = UserDefaults.standard.stringArray(forKey: "favoriteSeeds") ?? []
 
+    #if DEBUG
+    @Published var physics = Physics.saved() {
+        didSet {
+            physics.save()
+            scene.applyMaterial()
+        }
+    }
+    #else
+    let physics = Physics()
+    #endif
+
     let motion = MotionController()
     lazy var scene: GameScene = {
         GameScene(level: Level(seed: seed), motion: motion, events: self)
@@ -41,6 +52,7 @@ final class GameViewModel: ObservableObject {
 
     func pause() {
         guard phase == .playing else { return }
+        scene.releasePointer()
         phase = .paused
         scene.isPaused = true
         motion.stop()

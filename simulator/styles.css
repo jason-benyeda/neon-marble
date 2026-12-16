@@ -389,3 +389,127 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   .ready #logo { width: 32dvh; }
   .ready .seed-row { margin: 0; gap: 3px; }
 }
+
+/* Debug play keeps the full arena beside the lab. On phones Tune opens a paused dialog. */
+body > #tuneButton {
+  position: fixed;
+  z-index: 6;
+  left: max(8px, env(safe-area-inset-left));
+  top: max(8px, env(safe-area-inset-top));
+  background: #0b1135ed;
+}
+#tuner {
+  --accent: var(--cyan);
+  width: min(340px, 96vw);
+  max-height: 94dvh;
+  padding: 18px 20px;
+  color: #f2f4ff;
+  background: linear-gradient(145deg, #141936, #070a1d 62%);
+  border: 1px solid #404974;
+  border-radius: 16px;
+  font: 500 14px/1.4 system-ui, sans-serif;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#tuner::backdrop { background: #020413cc; }
+#tuner header, .meters, .lab-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#tuner small, #tuner h3 { font: 700 11px monospace; color: var(--accent); letter-spacing: .16em; text-transform: uppercase; }
+#tuner h2 { font-size: 24px; margin: 0; letter-spacing: -.04em; }
+#tuner button { color: #ecefff; background: #181f43; border: 1px solid #454e7c; border-radius: 8px; }
+#tuner button:hover { border-color: var(--cyan); }
+#closeTuner { font-size: 24px; width: 40px; height: 40px; }
+.meters { margin-top: 14px; padding: 10px 12px; background: #06091c; color: #c0c7e8; border-radius: 8px; font-size: 12px; }
+.meters b { font: 700 15px monospace; color: var(--cyan); }
+#force { color: var(--pink); }
+#tuner h3 { margin: 17px 0 9px; }
+.sliders + .sliders { border-top: 1px solid #313958; margin-top: 10px; }
+.sliders:nth-of-type(2) { --accent: var(--violet); }
+.sliders:nth-of-type(3) { --accent: var(--pink); }
+#tuner p, #tuner footer { font-size: 12px; color: #b2b9dc; margin: 0 0 10px; }
+.sliders label { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.sliders span { color: var(--accent); font: bold 14px monospace; }
+.sliders input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  cursor: pointer;
+  appearance: none;
+  background: linear-gradient(to right, var(--accent) var(--fill), #353d61 var(--fill)) center / 100% 4px no-repeat;
+}
+.sliders input::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  background: white;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+}
+.sliders input::-moz-range-thumb { background: white; border: 3px solid var(--accent); border-radius: 50%; }
+.show-zones { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#zones { width: 17px; height: 17px; accent-color: var(--pink); margin: 4px 0; }
+.lab-actions { gap: 8px; margin: 16px 0 10px; }
+.lab-actions button { flex: 1; min-height: 40px; font-size: 13px; font-weight: 650; }
+#tuner #retrySeed { background: var(--cyan); color: #040e29; }
+.docked { --dock: 306px; }
+.docked #tuner {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  border: 0;
+  border-left: 1px solid #343b68;
+  border-radius: 0;
+  width: var(--dock);
+  height: 100dvh;
+  max-height: none;
+}
+.docked .game-shell { width: calc(100% - var(--dock)); }
+.docked .game-shell:not(.ready) #arena { width: min(100vw - var(--dock) - 2 * var(--side), 100dvh * 4 / 3); }
+.docked .ready {
+  --board: min((100vw - var(--dock)) * .54, (100dvh - 84px) * 4 / 3);
+  grid-template-columns: min(36%, 63dvh) var(--board);
+  gap: 4px 3%;
+}
+.docked .ready #copy { font-size: clamp(12px, 1vw, 17px); }
+.docked .ready .button-row { gap: 0; }
+.docked .ready .secondary-button { letter-spacing: .05em; }
+@media (max-height: 750px) {
+  #tuner { padding: 12px 18px; }
+  #tuner h3 { margin: 10px 0 6px; }
+  .meters, .lab-actions { margin-top: 10px; }
+  .sliders + .sliders { margin-top: 6px; }
+}
+@media (max-width: 1079px), (max-height: 519px), (orientation: portrait) {
+  #tuner header {
+    position: sticky;
+    top: -18px;
+    background: #141936;
+    z-index: 1;
+    padding-block: 6px;
+  }
+}
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 519px) {
+  #tuner[open] {
+    display: grid;
+    width: min(96vw, 780px);
+    gap: 6px 22px;
+    grid-template-columns: 1fr 1fr;
+    padding: 8px 16px;
+  }
+  #tuner header { grid-area: 1 / 1 / 2 / 3; top: -8px; }
+  #tuner h2 { font-size: 18px; }
+  #tuner small { display: none; }
+  .meters { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1; gap: 20px; white-space: nowrap; }
+  #tuner .sliders:first-of-type { grid-area: 2 / 1 / 4 / 2; }
+  .sliders + .sliders { margin: 0; border: none; }
+  #tuner h3 { margin: 0 0 5px; }
+  .sliders input { height: 24px; }
+  .show-zones { grid-area: 4 / 2; }
+  .lab-actions { grid-area: 4 / 1; margin: 0; }
+  #tuner footer { grid-column: 1 / -1; margin: 0; }
+  .meters { margin: 0; }
+}

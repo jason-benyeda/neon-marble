@@ -58,8 +58,8 @@ final class MotionController: ObservableObject {
             }
 
             self.tilt = CGVector(
-                dx: Self.clamp(mapped.dx, limit: 0.55),
-                dy: Self.clamp(mapped.dy, limit: 0.55)
+                dx: Self.clamp(mapped.dx, limit: Physics.inputLimit),
+                dy: Self.clamp(mapped.dy, limit: Physics.inputLimit)
             )
         }
     }
