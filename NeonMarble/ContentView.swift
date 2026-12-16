@@ -7,27 +7,69 @@ struct ContentView: View {
     @State private var seedEntry = ""
     @State private var isShowingFavorites = false
 
+    // These are shared browser resources copied into the bundle outside Assets.xcassets.
+    private static let horizon = bundledArtwork("horizon", extension: "jpg")
+    private static let logo = bundledArtwork("neon-marble", extension: "png")
+
+    private static func bundledArtwork(_ name: String, extension ext: String) -> Image {
+        guard let url = Bundle.main.url(forResource: name, withExtension: ext),
+              let image = UIImage(contentsOfFile: url.path) else {
+            assertionFailure("Missing artwork: \(name).\(ext)")
+            return Image(systemName: "circle.grid.cross.fill")
+        }
+        return Image(uiImage: image)
+    }
+
     var body: some View {
         ZStack {
             backdrop
                 .ignoresSafeArea()
 
-            // The 4:3 arena takes the full height; the HUD lives in the bars beside it.
-            HStack(spacing: 0) {
-                leftColumn
-                    .frame(minWidth: 76, maxWidth: .infinity, maxHeight: .infinity)
+            GeometryReader { proxy in
+                let ready = viewModel.phase == .ready
+                let width = proxy.size.width
+                let height = proxy.size.height
+                let preview = min(width * 0.56, (height - 56) * 4 / 3)
+                let board = ready ? preview : min(width - 152, height * 4 / 3)
 
-                SpriteView(scene: viewModel.scene)
-                    .aspectRatio(4.0 / 3.0, contentMode: .fit)
-                    .layoutPriority(1)
-
-                rightColumn
-                    .frame(minWidth: 76, maxWidth: .infinity, maxHeight: .infinity)
+                // Keep the scene mounted when its preview expands into the playable board.
+                HStack(spacing: 0) {
+                    if ready {
+                        introOverlay
+                            .frame(width: width * 0.40)
+                    } else {
+                        leftColumn.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    VStack(spacing: 4) {
+                        SpriteView(scene: viewModel.scene)
+                            .frame(width: board, height: board * 0.75)
+                            .clipShape(RoundedRectangle(cornerRadius: board * 0.038))
+                            .shadow(color: .blue.opacity(0.24), radius: 14)
+                        if ready {
+                            HStack(spacing: 10) {
+                                seedLabel
+                                Button { viewModel.shuffleLayout() } label: {
+                                    Label("SHUFFLE", systemImage: "shuffle")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .frame(height: 40)
+                                        .padding(.horizontal, 10)
+                                        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 7))
+                                }
+                                .tint(.cyan)
+                            }
+                        }
+                    }
+                    if !ready {
+                        rightColumn.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+                .frame(width: width, height: height)
             }
             .ignoresSafeArea(edges: .vertical)
+            .accessibilityHidden(viewModel.phase != .playing && viewModel.phase != .ready || isShowingFavorites)
 
-            if viewModel.phase != .playing {
-                Color.black.opacity(0.5)
+            if isShowingFavorites || (viewModel.phase != .playing && viewModel.phase != .ready) {
+                Color.black.opacity(0.62)
                     .ignoresSafeArea()
             }
 
@@ -35,8 +77,6 @@ struct ContentView: View {
                 overlayPanel {
                     FavoritesView(viewModel: viewModel) { isShowingFavorites = false }
                 }
-            } else if viewModel.phase == .ready {
-                introOverlay
             } else if viewModel.phase == .paused {
                 pauseOverlay
             } else if viewModel.phase == .won || viewModel.phase == .lost {
@@ -58,14 +98,9 @@ struct ContentView: View {
     }
 
     private var backdrop: some View {
-        ZStack {
-            Color(red: 0.012, green: 0.016, blue: 0.05)
-            LinearGradient(
-                colors: [.purple.opacity(0.28), .clear, .cyan.opacity(0.18)],
-                startPoint: .bottomLeading,
-                endPoint: .topTrailing
-            )
-        }
+        Self.horizon
+            .resizable()
+            .overlay(Color.black.opacity(viewModel.phase == .ready ? 0 : 0.36))
     }
 
     private var leftColumn: some View {
@@ -142,34 +177,29 @@ struct ContentView: View {
     }
 
     private var introOverlay: some View {
-        overlayPanel {
-            Text("NEON")
-                .font(.system(size: 30, weight: .black, design: .monospaced))
-                .foregroundStyle(.pink)
-                .shadow(color: .pink, radius: 12)
-            Text("MARBLE")
-                .font(.system(size: 42, weight: .black, design: .monospaced))
-                .tracking(8)
-                .foregroundStyle(.cyan)
-                .shadow(color: .cyan, radius: 12)
-
-            Text("Tilt to roll. Sync all uplinks. Reach the exit.")
-                .font(.system(size: 14, weight: .medium, design: .monospaced))
-                .foregroundStyle(.white.opacity(0.78))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, 4)
-
-            seedLabel
-
-            primaryButton("JACK IN") {
-                viewModel.start()
+        GeometryReader { proxy in
+            VStack(spacing: 6) {
+                Self.logo
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: proxy.size.width * 0.94, maxHeight: proxy.size.height * 0.52)
+                    .accessibilityLabel("Neon Marble")
+                Text("Tilt to roll. Sync all three uplinks.\nReach the exit before time runs out.")
+                    .font(.system(size: 13, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white)
+                    .shadow(radius: 3)
+                    .minimumScaleFactor(0.78)
+                    .lineLimit(2)
+                primaryButton("JACK IN") { viewModel.start() }
+                HStack(spacing: 18) {
+                    enterSeedButton
+                    favoritesButton
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             }
-            HStack(spacing: 28) {
-                secondaryButton("SHUFFLE") { viewModel.shuffleLayout() }
-                enterSeedButton
-                favoritesButton
-            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
     }
 
@@ -267,14 +297,18 @@ struct ContentView: View {
 
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 15, weight: .black, design: .monospaced))
-                .tracking(3)
-                .foregroundStyle(.black)
-                .padding(.horizontal, 28)
-                .padding(.vertical, 12)
-                .background(.cyan, in: Capsule())
-                .shadow(color: .cyan, radius: 10)
+            HStack(spacing: 10) {
+                Image(systemName: "play.fill")
+                Text(title).tracking(3)
+            }
+            .font(.system(size: 16, weight: .black))
+            .foregroundStyle(.black)
+            .frame(minWidth: 176, minHeight: 44)
+            .background(
+                LinearGradient(colors: [.mint, .cyan], startPoint: .leading, endPoint: .trailing),
+                in: RoundedRectangle(cornerRadius: 8)
+            )
+            .shadow(color: .cyan.opacity(0.38), radius: 10)
         }
         .buttonStyle(.plain)
     }
@@ -283,8 +317,8 @@ struct ContentView: View {
         Button(title, action: action)
             .font(.system(size: 12, weight: .bold, design: .monospaced))
             .tracking(2)
-            .foregroundStyle(.pink)
-            .padding(.vertical, 6)
+            .foregroundStyle(.white)
+            .frame(minHeight: 40)
             .contentShape(Rectangle())
     }
 

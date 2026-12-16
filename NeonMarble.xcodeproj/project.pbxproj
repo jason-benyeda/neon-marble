@@ -16,6 +16,8 @@
 		110000000000000000000004 /* GameViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000004 /* GameViewModel.swift */; };
 		110000000000000000000005 /* GameScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000005 /* GameScene.swift */; };
 		110000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 120000000000000000000006 /* Assets.xcassets */; };
+		1100000000000000000000B1 /* neon-marble.png in Resources */ = {isa = PBXBuildFile; fileRef = 1200000000000000000000B1 /* neon-marble.png */; };
+		1100000000000000000000B2 /* horizon.jpg in Resources */ = {isa = PBXBuildFile; fileRef = 1200000000000000000000B2 /* horizon.jpg */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +32,8 @@
 		120000000000000000000006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		120000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		130000000000000000000001 /* NeonMarble.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NeonMarble.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1200000000000000000000B1 /* neon-marble.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "simulator/neon-marble.png"; sourceTree = SOURCE_ROOT; };
+		1200000000000000000000B2 /* horizon.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = "simulator/horizon.jpg"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -37,6 +41,8 @@
 			isa = PBXGroup;
 			children = (
 				140000000000000000000002 /* NeonMarble */,
+				1200000000000000000000B1 /* neon-marble.png */,
+				1200000000000000000000B2 /* horizon.jpg */,
 				140000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -135,6 +141,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				110000000000000000000006 /* Assets.xcassets in Resources */,
+				1100000000000000000000B2 /* horizon.jpg in Resources */,
+				1100000000000000000000B1 /* neon-marble.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -62,7 +62,8 @@
     cyanWave: NeonArt.shockwave(NeonArt.CYAN),
     magentaWave: NeonArt.shockwave(NeonArt.MAGENTA),
     amberWave: NeonArt.shockwave(NeonArt.AMBER),
-    pad: NeonArt.uplinkPad(22, NeonArt.AMBER),
+    spawnRing: NeonArt.segmentedRing(29, NeonArt.CYAN, 4, 2.5),
+    pad: NeonArt.uplinkPad(24, NeonArt.AMBER),
     padRing: NeonArt.segmentedRing(30, NeonArt.AMBER, 3, 2),
     exitVortex: NeonArt.vortex(34, NeonArt.CYAN, 7),
     exitRing: NeonArt.segmentedRing(39, NeonArt.CYAN, 8, 4)
@@ -173,8 +174,15 @@
   }
 
   function showPanel(id) {
+    $(".game-shell").classList.toggle("ready", phase === "ready" && id === "#menuPanel");
     overlay.classList.remove("hidden");
+    $(".column-left").inert = $(".column-right").inert = true;
     ["#menuPanel", "#seedPanel", "#favoritesPanel"].forEach(panel => { $(panel).hidden = panel !== id; });
+  }
+
+  function hideMenu() {
+    overlay.classList.add("hidden");
+    $(".column-left").inert = $(".column-right").inert = false;
   }
 
   // Shows the menu for the current phase.
@@ -183,12 +191,12 @@
     const finished = phase === "won" || phase === "lost";
     title.className = `title ${phase}`;
     if (phase === "ready") {
-      title.innerHTML = "<span>NEON</span><strong>MARBLE</strong>";
+      title.textContent = "Neon Marble";
     } else {
       title.textContent = { paused: "PAUSED", won: "SECTOR CLEAR", lost: "RUN TERMINATED" }[phase];
     }
     $("#copy").textContent = phase === "ready"
-      ? "Tilt, drag, or use arrow keys. Sync all uplinks and reach the exit."
+      ? "Sync all three uplinks and reach the exit.\nSteer with arrow keys, WASD, or drag."
       : finished ? `Score ${score}` : "";
     $("#copy").hidden = phase === "paused";
 
@@ -224,7 +232,8 @@
   function startRun() {
     resetState();
     phase = "playing";
-    overlay.classList.add("hidden");
+    $(".game-shell").classList.remove("ready");
+    hideMenu();
     document.activeElement?.blur();
     setMessage("LINK ESTABLISHED");
   }
@@ -430,7 +439,7 @@
   function draw() {
     ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
     ctx.drawImage(arenaImage, 0, 0, WIDTH, HEIGHT);
-    drawLabel("SPAWN", level.spawn.x, level.spawn.y + 36, 11, 0.6, "#33ebff");
+    drawSprite(art.spawnRing, level.spawn.x, level.spawn.y, { alpha: 0.72 });
 
     const pulse = period => 0.5 + 0.5 * Math.sin(clock * TAU / period);
 
@@ -446,7 +455,7 @@
     });
 
     const unlocked = allCollected();
-    const exitAlpha = unlocked ? 1 : 0.5;
+    const exitAlpha = unlocked ? 1 : 0.62;
     const exitScale = unlocked ? 1 + 0.1 * pulse(0.9) : 1;
     const { x: exitX, y: exitY } = level.exit;
     drawSprite(art.cyanGlow, exitX, exitY, { radius: 90 * exitScale, alpha: exitAlpha * 0.6, add: true });
@@ -456,7 +465,8 @@
     drawSprite(art.exitRing, exitX, exitY, {
       radius: art.exitRing.radius * exitScale, alpha: exitAlpha, rotation: clock * TAU / 8
     });
-    drawLabel(unlocked ? "EXIT" : "LOCK", exitX, exitY + 1, 15, unlocked ? 1 : 0.75);
+    if (unlocked) drawLabel("EXIT", exitX, exitY + 1, 16);
+    else drawSprite(NeonArt.lock, exitX, exitY);
 
     hazards.forEach((hazard, index) => {
       const { x, y, radius } = hazard;
@@ -476,7 +486,8 @@
       drawSprite(art[`${spark.color}Glow`], spark.x, spark.y, { radius: 7, alpha: spark.life, add: true });
     });
 
-    drawSprite(art.cyanGlow, ball.x, ball.y, { radius: 62, alpha: 0.55, add: true });
+    drawSprite(art.cyanGlow, ball.x, ball.y, { radius: 65, alpha: 0.8, add: true });
+    drawSprite(NeonArt.shadow, ball.x + 3, ball.y + 6);
     ctx.drawImage(marble.canvas, ball.x - 19, ball.y - 19, 38, 38);
   }
 
@@ -501,7 +512,7 @@
   $("#primaryButton").addEventListener("click", () => {
     if (phase === "paused") {
       phase = "playing";
-      overlay.classList.add("hidden");
+      hideMenu();
       document.activeElement?.blur();
       setMessage("LINK RESTORED");
       return;

@@ -31,13 +31,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   height: 100vh;
   height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: linear-gradient(to top right, rgba(125, 40, 160, 0.36), transparent 45%, rgba(20, 130, 150, 0.3)), #03040d;
+  background: linear-gradient(#0406276b, #05051866), url(horizon.jpg) center / 100% 100% #03040d;
   user-select: none;
   -webkit-user-select: none;
 }
 
 #arena {
   display: block;
+  border-radius: 3.8% / 5%;
+  box-shadow: 0 16px 60px #01021aca, 0 0 48px #2488ff30;
   align-self: center;
   width: min(100vw - 2 * var(--side), 100vh * 4 / 3);
   width: min(100vw - 2 * var(--side), 100dvh * 4 / 3);
@@ -59,7 +61,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 9px;
-  background: rgba(0, 0, 0, 0.45);
+  background: linear-gradient(130deg, #151732eb, #08091bee);
   --accent: var(--cyan);
 }
 .hud-block.amber { --accent: var(--amber); }
@@ -127,7 +129,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   place-items: center;
   overflow: auto;
   padding: 10px;
-  background: rgba(0, 0, 0, 0.5);
+  background: #01021ab8;
 }
 .overlay.hidden { display: none; }
 
@@ -154,9 +156,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   text-shadow: 0 0 14px currentColor;
 }
 .title.lost { color: var(--pink); }
-.title span { display: block; color: var(--pink); font-size: 30px; letter-spacing: 0; text-indent: 0; }
-.title strong { display: block; font-size: 44px; letter-spacing: 0.18em; text-indent: 0.18em; }
-
 .panel p { margin: 14px auto 0; color: rgba(255, 255, 255, 0.8); font-size: 14px; line-height: 1.5; }
 
 .seed-row {
@@ -184,17 +183,33 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 .star.is-favorite { color: var(--amber); text-shadow: 0 0 10px rgba(255, 204, 77, 0.6); }
 
 .primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
   border: 0;
-  border-radius: 999px;
-  padding: 14px 32px;
-  color: #020612;
-  background: var(--cyan);
-  box-shadow: 0 0 18px rgba(51, 235, 255, 0.65);
-  font-size: 15px;
-  font-weight: 900;
-  letter-spacing: 0.18em;
+  padding: 0 30px;
+  min-width: 192px;
+  min-height: 48px;
+  clip-path: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  color: #05122b;
+  background: linear-gradient(105deg,#8cffff,#20f0ff 48%,#1dc4ff);
+  box-shadow: inset 0 2px #deffffb0, inset 0 -4px #0085bb88;
+  font: 900 16px system-ui, sans-serif;
+  letter-spacing: .15em;
+  transition: filter .16s, transform .16s;
 }
-.primary-button:hover { background: #8cf4ff; }
+.primary-button:hover { filter: brightness(1.2); transform: translateY(-2px); }
+.primary-button:active { transform: translateY(1px); }
+.primary-button:focus-visible { box-shadow: inset 0 0 0 4px white; }
+#primaryButton::before {
+  content: "";
+  width: 13px;
+  height: 16px;
+  clip-path: polygon(0 0,100% 50%,0 100%);
+  background: currentColor;
+}
 
 .button-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 14px; margin-top: 8px; }
 
@@ -202,13 +217,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   min-height: 44px;
   padding: 0 8px;
   border: 0;
-  color: var(--pink);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #e2e7ff;
   background: none;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.14em;
 }
-.secondary-button:hover { color: #ff9cc9; }
+.secondary-button svg { color: var(--cyan); }
+.secondary-button:hover, .star:hover { color: var(--cyan); }
 
 #seedInput {
   display: block;
@@ -218,7 +237,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   border: 1px solid rgba(51, 235, 255, 0.6);
   border-radius: 10px;
   color: #fff;
-  background: rgba(0, 0, 0, 0.5);
+  background: #01021ab8;
   font: 700 22px "SFMono-Regular", Menlo, Consolas, monospace;
   letter-spacing: 0.15em;
   text-align: center;
@@ -254,8 +273,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   .controls { gap: 6px; }
   .icon-button { height: 40px; }
   .panel { padding: 14px 24px 8px; }
-  .title span { font-size: 22px; }
-  .title strong { font-size: 34px; }
   .panel p { margin-top: 8px; font-size: 13px; }
   .seed-row { margin: 2px 0; }
   .primary-button { padding: 11px 28px; }
@@ -268,14 +285,107 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
   #arena { width: min(100vw, 100vh * 0.8); justify-self: center; }
   .column { flex-flow: row wrap; align-content: flex-end; align-items: stretch; justify-content: center; gap: 8px; }
   .column-right { align-content: flex-start; }
-  .hud-block { width: 96px; }
+  .hud-block { width: clamp(80px, 23vw, 96px); padding-inline: 6px; }
+  .hud-block .seed-code { font-size: clamp(12px, 3.8vw, 15px); }
   .message { flex: none; order: 1; width: 100%; min-height: 32px; }
   .controls { flex-direction: row; align-items: center; margin: 0; }
-  .icon-button { width: 56px; }
+  .icon-button { width: clamp(44px, 13vw, 56px); }
+  .column { padding: 8px 4px; gap: 6px; }
+  .controls { gap: 6px; }
 }
 
 @media (max-width: 420px) {
   .panel { padding-inline: 16px; }
   .title { font-size: 25px; }
-  .title strong { font-size: 38px; }
+}
+
+/* Use the actual arena for the preview, so shuffle and seed entry update it immediately. */
+#logo { display: none; }
+.ready {
+  --board: min(54vw, (100dvh - 84px) * 4 / 3);
+  grid-template-columns: min(36vw, 63dvh) var(--board);
+  grid-template-rows: auto auto;
+  gap: 4px 3vw;
+  place-content: center;
+  place-items: center;
+  background: url(horizon.jpg) center / 100% 100% #03040d;
+}
+.ready .column, .ready #title { display: none; }
+.ready .overlay, .ready #menuPanel { display: contents; }
+.ready .menu-actions {
+  grid-area: 1 / 1 / 3 / 2;
+  width: 100%;
+  text-align: center;
+  align-self: center;
+}
+.ready #arena { grid-area: 1 / 2; width: var(--board); }
+.ready #logo {
+  display: block;
+  margin: auto;
+  width: min(100%, 65dvh);
+  height: auto;
+}
+.ready #copy {
+  margin: 0;
+  color: #dee5ff;
+  font: 500 clamp(13px,1.18vw,20px)/1.6 system-ui,sans-serif;
+  white-space: pre-line;
+  text-shadow: 0 1px 5px #000;
+}
+.ready #primaryButton {
+  width: 73%;
+  min-height: clamp(48px, 7dvh, 76px);
+  margin-top: clamp(14px, 3dvh, 36px);
+  font-size: clamp(16px, 1.4vw, 24px);
+}
+.ready .seed-row {
+  grid-area: 2 / 2;
+  margin: 0;
+  gap: 8px;
+  color: #c7c9ec;
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-shadow: 0 1px 4px black;
+}
+.ready #menuSeed { font-size: 16px; color: white; }
+.ready .star { color: var(--amber); }
+#shuffleButton {
+  padding-inline: 18px;
+  background: #0a0e2ed9;
+  border: 1px solid #4daffa87;
+  border-radius: 7px;
+}
+#shuffleButton:hover { background: #17376c; }
+@media (orientation: landscape) and (max-width: 900px), (max-height: 540px) {
+  .ready { grid-template-columns: min(40vw, 67dvh) var(--board); gap: 0 1vw; }
+  .ready #logo { width: min(100%, 59dvh); }
+  .ready #copy { font-size: clamp(10px, 1.48vw, 13px); line-height: 1.4; }
+  .ready .button-row { margin: 0; gap: 0 4px; }
+  .ready .secondary-button { padding: 0 4px; font-size: 10px; letter-spacing: .06em; }
+  .ready #primaryButton { min-height: 42px; margin-top: 9px; padding: 0; min-width: 148px; }
+  .ready .seed-row { gap: 3px; letter-spacing: .06em; font-size: 10px; }
+  .ready #menuSeed { font-size: 13px; }
+  #shuffleButton { padding-inline: 7px; min-height: 36px; }
+}
+@media (orientation: portrait) {
+  .ready {
+    --board: min(93vw, 54dvh);
+    grid-template-columns: 100%;
+    grid-template-rows: repeat(6, auto);
+    gap: 0;
+    background-size: auto 100%;
+  }
+  .ready .menu-actions { display: contents; }
+  .ready #logo { grid-area: 1 / 1; width: min(68vw, 38dvh); }
+  .ready #arena { grid-area: 2 / 1; }
+  .ready .seed-row { grid-area: 3 / 1; margin: 3px 0; }
+  .ready #copy { grid-area: 4 / 1; font-size: clamp(12px,1.7dvh,16px); }
+  .ready #primaryButton { grid-area: 5 / 1; width: min(78vw,320px); margin-top: 12px; }
+  .ready .button-row { grid-area: 6 / 1; margin-top: 0; }
+  .ready .secondary-button { font-size: 11px; letter-spacing: .06em; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .ready { --board: min(93vw, 48dvh); }
+  .ready #logo { width: 32dvh; }
+  .ready .seed-row { margin: 0; gap: 3px; }
 }

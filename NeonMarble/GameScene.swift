@@ -22,6 +22,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     private var lastMarblePosition = CGPoint.zero
     private var goal: SKNode!
     private var goalLabel: SKLabelNode!
+    private let goalLock = SKSpriteNode(texture: ArenaArt.lock)
     private var checkpointNodes: [SKNode] = []
     private var level: Level
     private var collectedCheckpoints: Set<String> = []
@@ -228,12 +229,12 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         addGoal()
         addBall()
 
-        let startLabel = SKLabelNode(fontNamed: "Menlo-Bold")
-        startLabel.text = "SPAWN"
-        startLabel.fontSize = 11
-        startLabel.fontColor = ArenaArt.cyan.withAlphaComponent(0.6)
-        startLabel.position = CGPoint(x: level.spawn.x, y: level.spawn.y - 39)
-        addChild(startLabel)
+        let spawnRing = SKSpriteNode(texture: ArenaArt.segmentedRing(
+            radius: 29, color: ArenaArt.cyan, segments: 4, width: 2.5
+        ))
+        spawnRing.position = level.spawn
+        spawnRing.alpha = 0.72
+        addChild(spawnRing)
     }
 
     private func addWallBody(_ rect: CGRect) {
@@ -269,7 +270,11 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         marble.zPosition = 2
         ball.addChild(marble)
 
-        ball.addChild(makeGlow(color: ArenaArt.cyan, radius: 62, alpha: 0.55))
+        ball.addChild(makeGlow(color: ArenaArt.cyan, radius: 65, alpha: 0.8))
+        let shadow = SKSpriteNode(texture: ArenaArt.shadow)
+        shadow.position = CGPoint(x: 3, y: -6)
+        shadow.zPosition = -1
+        marble.addChild(shadow)
 
         trail = SKEmitterNode()
         trail.particleTexture = ArenaArt.glow
@@ -331,7 +336,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         ])))
         uplink.addChild(glow)
 
-        let pad = SKSpriteNode(texture: ArenaArt.uplinkPad(radius: 22, color: ArenaArt.amber))
+        let pad = SKSpriteNode(texture: ArenaArt.uplinkPad(radius: 24, color: ArenaArt.amber))
         pad.zPosition = 1
         uplink.addChild(pad)
 
@@ -375,8 +380,11 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         ring.run(.repeatForever(.rotate(byAngle: -.pi * 2, duration: 8)))
         goal.addChild(ring)
 
+        goalLock.removeFromParent()
+        goalLock.zPosition = 3
+        goal.addChild(goalLock)
         goalLabel = SKLabelNode(fontNamed: "Menlo-Bold")
-        goalLabel.fontSize = 15
+        goalLabel.fontSize = 16
         goalLabel.fontColor = .white
         goalLabel.verticalAlignmentMode = .center
         goalLabel.zPosition = 3
@@ -387,8 +395,9 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     private func setGoalUnlocked(_ unlocked: Bool) {
         goal.removeAllActions()
         goal.setScale(1)
-        goal.alpha = unlocked ? 1 : 0.5
-        goalLabel.text = unlocked ? "EXIT" : "LOCK"
+        goal.alpha = unlocked ? 1 : 0.62
+        goalLock.isHidden = unlocked
+        goalLabel.text = unlocked ? "EXIT" : nil
         guard unlocked else { return }
         goal.run(.repeatForever(.sequence([
             .scale(to: 1.1, duration: 0.45),

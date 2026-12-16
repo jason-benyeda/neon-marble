@@ -31,17 +31,20 @@ enum ArenaArt {
                 (0, cyan.withAlphaComponent(0.20)), (1, cyan.withAlphaComponent(0))
             ])
 
+            context.saveGState()
+            context.clip(to: bounds.insetBy(dx: 33, dy: 33))
             drawHexPlating(context, size: size)
             drawCircuits(context, route: route)
+            context.restoreGState()
 
             for wall in walls.map({ flipped($0, in: size) }) {
                 let shape = UIBezierPath(roundedRect: wall, cornerRadius: 10).cgPath
                 context.saveGState()
-                context.setShadow(offset: .zero, blur: 70, color: cyan.withAlphaComponent(0.55).cgColor)
+                context.setShadow(offset: .zero, blur: 42, color: cyan.withAlphaComponent(0.46).cgColor)
                 context.setFillColor(UIColor.black.cgColor)
                 context.addPath(shape)
                 context.fillPath()
-                context.setShadow(offset: CGSize(width: 14, height: 18), blur: 24, color: UIColor.black.cgColor)
+                context.setShadow(offset: CGSize(width: 6, height: 10), blur: 13, color: UIColor.black.cgColor)
                 context.addPath(shape)
                 context.fillPath()
                 context.restoreGState()
@@ -62,6 +65,7 @@ enum ArenaArt {
                 roundedRect: outer.insetBy(dx: thickness / 2, dy: thickness / 2), cornerRadius: 8
             ))
 
+            drawTrim(context, size: size)
             let panels = inner.map { flipped($0, in: size) }
             let outlines = panels.map { UIBezierPath(roundedRect: $0, cornerRadius: 7) }
             for (wall, outline) in zip(panels, outlines) {
@@ -86,6 +90,32 @@ enum ArenaArt {
         }
     }
 
+    private static func drawTrim(_ context: CGContext, size: CGSize) {
+        for x: CGFloat in [1, -1] {
+            for y: CGFloat in [1, -1] {
+                context.saveGState()
+                context.translateBy(x: x < 0 ? size.width : 0, y: y < 0 ? size.height : 0)
+                context.scaleBy(x: x, y: y)
+                context.setStrokeColor(violet.lighter(0.35).cgColor)
+                context.setLineWidth(4)
+                context.setShadow(offset: .zero, blur: 10, color: violet.cgColor)
+                context.addLines(between: [
+                    CGPoint(x: 16, y: 96), CGPoint(x: 16, y: 34),
+                    CGPoint(x: 34, y: 16), CGPoint(x: 96, y: 16)
+                ])
+                context.strokePath()
+                context.restoreGState()
+            }
+        }
+        context.setFillColor(UIColor(red: 0.45, green: 0.53, blue: 0.75, alpha: 1).cgColor)
+        for i in -20...20 {
+            let length: CGFloat = i.isMultiple(of: 5) ? 7 : 3
+            for y in [18 - length, size.height - 18] {
+                context.fill(CGRect(x: size.width / 2 + CGFloat(i * 18), y: y, width: 2, height: length))
+            }
+        }
+    }
+
     private static func drawPanel(_ context: CGContext, path: UIBezierPath, bounds: CGRect) {
         fillPanel(context, path: path, bounds: bounds)
         bevelPanel(context, path: path)
@@ -95,14 +125,16 @@ enum ArenaArt {
         context.saveGState()
         path.addClip()
         let gradient = makeGradient([
-            (0, UIColor(red: 0.27, green: 0.36, blue: 0.54, alpha: 1)),
-            (0.5, UIColor(red: 0.13, green: 0.18, blue: 0.32, alpha: 1)),
-            (1, UIColor(red: 0.07, green: 0.09, blue: 0.20, alpha: 1))
+            (0, UIColor(red: 0.38, green: 0.49, blue: 0.73, alpha: 1)),
+            (0.18, UIColor(red: 0.20, green: 0.29, blue: 0.53, alpha: 1)),
+            (0.48, UIColor(red: 0.06, green: 0.08, blue: 0.20, alpha: 1)),
+            (0.78, UIColor(red: 0.15, green: 0.24, blue: 0.45, alpha: 1)),
+            (1, UIColor(red: 0.03, green: 0.04, blue: 0.11, alpha: 1))
         ])
+        let vertical = bounds.height > bounds.width
         context.drawLinearGradient(
-            gradient,
-            start: CGPoint(x: bounds.minX, y: bounds.minY),
-            end: CGPoint(x: bounds.minX + min(bounds.width, 300), y: bounds.maxY),
+            gradient, start: bounds.origin,
+            end: CGPoint(x: vertical ? bounds.maxX : bounds.minX, y: vertical ? bounds.minY : bounds.maxY),
             options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
         )
         context.restoreGState()
@@ -131,16 +163,20 @@ enum ArenaArt {
         context.saveGState()
         context.setLineCap(.round)
         context.setStrokeColor(UIColor(red: 0.01, green: 0.02, blue: 0.06, alpha: 1).cgColor)
-        context.setLineWidth(8)
+        context.setLineWidth(11)
+        context.addPath(path.cgPath)
+        context.strokePath()
+        context.setStrokeColor(UIColor(red: 0.05, green: 0.36, blue: 0.85, alpha: 1).cgColor)
+        context.setLineWidth(7)
         context.addPath(path.cgPath)
         context.strokePath()
         context.setShadow(offset: .zero, blur: 16, color: cyan.cgColor)
         context.setStrokeColor(cyan.cgColor)
-        context.setLineWidth(3.5)
+        context.setLineWidth(4.5)
         context.addPath(path.cgPath)
         context.strokePath()
         context.setStrokeColor(UIColor(white: 1, alpha: 0.9).cgColor)
-        context.setLineWidth(1.3)
+        context.setLineWidth(2)
         context.addPath(path.cgPath)
         context.strokePath()
         context.restoreGState()
@@ -160,8 +196,8 @@ enum ArenaArt {
                 // Cheap fixed hash, so the plating looks varied but never changes.
                 let hash = (column * 73 + row * 151 + column * row * 37) % 29
                 let shade: UIColor = switch hash {
-                case 0: cyan.withAlphaComponent(0.10)
-                case 1: violet.withAlphaComponent(0.16)
+                case 0: cyan.withAlphaComponent(0.045)
+                case 1: violet.withAlphaComponent(0.08)
                 default: UIColor(white: 1, alpha: CGFloat(hash % 5) * 0.006)
                 }
                 context.setFillColor(shade.cgColor)
@@ -193,7 +229,7 @@ enum ArenaArt {
                 let shift = CGFloat(lane) * 7
                 context.saveGState()
                 context.translateBy(x: shift, y: shift)
-                context.setStrokeColor(color.withAlphaComponent(0.30 - CGFloat(lane) * 0.07).cgColor)
+                context.setStrokeColor(color.withAlphaComponent(0.15 - CGFloat(lane) * 0.04).cgColor)
                 context.setLineWidth(1.5)
                 context.addLines(between: points)
                 context.strokePath()
@@ -231,37 +267,30 @@ enum ArenaArt {
     static func vortex(radius: CGFloat, color: UIColor, arms: Int) -> SKTexture {
         centered(radius: radius) { context in
             radial(context, center: .zero, radius: radius, stops: [
-                (0, .black),
-                (0.35, color.withAlphaComponent(0.35)),
-                (1, color.withAlphaComponent(0.08))
+                (0, .black), (0.3, UIColor(red: 0.05, green: 0.01, blue: 0.15, alpha: 1)),
+                (0.58, color.withAlphaComponent(0.52)), (1, UIColor(red: 0.04, green: 0.01, blue: 0.13, alpha: 1))
             ])
-            context.setLineCap(.round)
-            context.setShadow(offset: .zero, blur: 8, color: color.cgColor)
-            for arm in 0..<arms {
-                let start = CGFloat(arm) / CGFloat(arms) * .pi * 2
-                var previous: CGPoint?
-                for step in 0...26 {
-                    let progress = CGFloat(step) / 26
-                    let distance = radius * (0.22 + progress * 0.7)
-                    let angle = start + progress * 2.5
-                    let point = CGPoint(x: cos(angle) * distance, y: sin(angle) * distance)
-                    if let previous {
-                        context.setStrokeColor(color.lighter(0.65 * (1 - progress)).withAlphaComponent(1 - progress * 0.85).cgColor)
-                        context.setLineWidth(1 + (1 - progress) * 2.5)
-                        context.move(to: previous)
-                        context.addLine(to: point)
-                        context.strokePath()
-                    }
-                    previous = point
-                }
+            context.scaleBy(x: radius, y: radius)
+            context.setFillColor(color.lighter(0.42).cgColor)
+            for _ in 0..<arms {
+                context.rotate(by: .pi * 2 / CGFloat(arms))
+                context.move(to: CGPoint(x: 0.28, y: 0))
+                context.addCurve(to: CGPoint(x: -0.71, y: -0.58),
+                                 control1: CGPoint(x: 0.28, y: -0.41), control2: CGPoint(x: -0.23, y: -0.78))
+                context.addCurve(to: CGPoint(x: 0.28, y: 0),
+                                 control1: CGPoint(x: -0.18, y: -0.96), control2: CGPoint(x: 0.59, y: -0.51))
+                context.fillPath()
             }
+            context.setStrokeColor(color.lighter(0.7).cgColor)
+            context.setLineWidth(0.065)
+            context.strokeEllipse(in: CGRect(x: -0.28, y: -0.28, width: 0.56, height: 0.56))
         }
     }
 
     /// A serrated ring that marks hazards as dangerous by shape as well as color.
     static func sawRing(radius: CGFloat, color: UIColor) -> SKTexture {
         centered(radius: radius + 10) { context in
-            let teeth = 12
+            let teeth = 10
             let path = UIBezierPath()
             for tooth in 0..<teeth {
                 let start = CGFloat(tooth) / CGFloat(teeth) * .pi * 2
@@ -277,6 +306,18 @@ enum ArenaArt {
             context.setFillColor(color.lighter(0.15).cgColor)
             context.addPath(path.cgPath)
             context.fillPath(using: .evenOdd)
+            context.saveGState()
+            path.addClip()
+            radial(context, center: .zero, radius: radius + 6, stops: [
+                ((radius - 6) / (radius + 6), color.lighter(0.6)),
+                ((radius - 1) / (radius + 6), color), (1, color.lighter(0.3))
+            ])
+            context.restoreGState()
+            context.setShadow(offset: .zero, blur: 0, color: nil)
+            context.setStrokeColor(color.lighter(0.8).cgColor)
+            context.setLineWidth(1.3)
+            context.addPath(path.cgPath)
+            context.strokePath()
         }
     }
 
@@ -307,15 +348,39 @@ enum ArenaArt {
             context.saveGState()
             context.addPath(path)
             context.clip()
-            radial(context, center: .zero, radius: radius, stops: [
-                (0, color.withAlphaComponent(0.5)), (1, color.withAlphaComponent(0.06))
-            ])
+            let gold = makeGradient([(0, color.lighter(0.72)), (0.55, color), (1, .orange)])
+            context.drawLinearGradient(gold, start: CGPoint(x: 0, y: -radius),
+                                       end: CGPoint(x: 0, y: radius), options: [])
             context.restoreGState()
-            context.setStrokeColor(color.cgColor)
-            context.setLineWidth(2.5)
+            context.setFillColor(UIColor(red: 0.23, green: 0.09, blue: 0.04, alpha: 1).cgColor)
+            context.addPath(hexagon(center: .zero, radius: radius - 5).cgPath)
+            context.fillPath()
+            context.setStrokeColor(color.lighter(0.65).cgColor)
+            context.setLineWidth(1.6)
             context.addPath(path)
             context.strokePath()
         }
+    }
+
+    static let lock = centered(radius: 22) { context in
+        let dark = UIColor(red: 0.035, green: 0.086, blue: 0.19, alpha: 1).cgColor
+        context.setFillColor(dark)
+        context.fillEllipse(in: CGRect(x: -21, y: -21, width: 42, height: 42))
+        context.setStrokeColor(cyan.lighter(0.6).cgColor)
+        context.setLineWidth(4)
+        context.addArc(center: CGPoint(x: 0, y: -4), radius: 7, startAngle: .pi, endAngle: 2 * .pi, clockwise: false)
+        context.strokePath()
+        context.setFillColor(cyan.lighter(0.6).cgColor)
+        context.addPath(UIBezierPath(roundedRect: CGRect(x: -11, y: -4, width: 22, height: 15), cornerRadius: 3).cgPath)
+        context.fillPath()
+        context.setFillColor(dark)
+        context.fill(CGRect(x: -2, y: 0, width: 4, height: 7))
+    }
+
+    static let shadow = centered(radius: 29) { context in
+        radial(context, center: .zero, radius: 29, stops: [
+            (0, .black), (0.58, UIColor.black.withAlphaComponent(0.88)), (1, .clear)
+        ])
     }
 
     // MARK: - Marble
@@ -337,15 +402,16 @@ enum ArenaArt {
 
             vec3 light = normalize(vec3(-0.45, 0.6, 0.75));
             float diffuse = max(dot(n, light), 0.0);
-            float rim = pow(1.0 - n.z, 2.5);
+            float rim = smoothstep(0.76, 1.0, r);
+            float reflection = 1.0 - smoothstep(0.02, 0.13, abs(2.0 * n.y * n.z - 0.78));
             float shine = pow(max(dot(n, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0), 60.0);
 
-            vec3 color = mix(vec3(0.20, 0.27, 0.42), vec3(0.90, 0.96, 1.0), diffuse);
-            color = mix(color, vec3(0.0, 0.55, 0.80) * (0.5 + diffuse), lineA);
-            color = mix(color, vec3(1.0, 0.10, 0.52) * (0.65 + 0.6 * diffuse), lineB);
-            color += vec3(0.15, 0.80, 1.0) * rim * 0.8 + vec3(shine);
+            vec3 color = mix(vec3(0.04, 0.06, 0.24), vec3(0.98, 1.0, 1.0), diffuse);
+            color = mix(color, vec3(0.0, 0.72, 1.0) * (0.5 + diffuse), lineA);
+            color = mix(color, vec3(1.0, 0.06, 0.58) * (0.65 + 0.6 * diffuse), lineB);
+            color += vec3(0.78, 0.94, 1.0) * rim + vec3(shine + 0.35 * reflection);
 
-            float edge = 1.0 - smoothstep(0.93, 1.0, r);
+            float edge = 1.0 - smoothstep(0.965, 1.0, r);
             gl_FragColor = vec4(clamp(color, 0.0, 1.0) * edge, edge) * v_color_mix.a;
         }
         """)

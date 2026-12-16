@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <main class="game-shell">
+    <main class="game-shell ready">
       <div class="column column-left">
         <section id="timeBlock" class="hud-block">
           <span>TIME</span><strong id="time">75.0</strong>
@@ -18,7 +18,7 @@
         <section class="hud-block"><span>SCORE</span><strong id="score">0</strong></section>
         <section class="hud-block violet"><span>SEED</span><strong id="seed" class="seed-code"></strong></section>
         <div class="controls">
-          <button id="pauseButton" class="icon-button" type="button" aria-label="Pause">II</button>
+          <button id="pauseButton" class="icon-button" type="button" aria-label="Pause"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 1h4v14H2zm8 0h4v14h-4z"/></svg></button>
         </div>
       </div>
 
@@ -36,20 +36,23 @@
 
       <section id="overlay" class="overlay">
         <div id="menuPanel" class="panel">
-          <h1 id="title" class="title"></h1>
-          <p id="copy"></p>
+          <div class="menu-actions">
+            <h1 id="title" class="title"></h1>
+            <img id="logo" src="neon-marble.png" width="1500" height="1100" alt="Neon Marble" />
+            <p id="copy"></p>
+            <button id="primaryButton" class="primary-button" type="button">JACK IN</button>
+            <div class="button-row">
+              <button id="restartButton" class="secondary-button" type="button" hidden>REBOOT</button>
+              <button id="newLayoutButton" class="secondary-button" type="button" hidden>NEW LAYOUT</button>
+              <button id="enterSeedButton" class="secondary-button" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 2 5 18M15 2l-2 16M2 7h16M2 13h16"/></svg>ENTER SEED</button>
+              <button id="favoritesButton" class="secondary-button" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 2 12.6 7.2 18.5 8 14.2 12.2 15.3 18 10 15.3 4.7 18 5.8 12.2 1.5 8 7.4 7.2Z"/></svg>FAVORITES</button>
+            </div>
+          </div>
           <div class="seed-row">
             <span>SEED</span>
             <strong id="menuSeed"></strong>
             <button id="favoriteButton" class="star" type="button"></button>
-          </div>
-          <button id="primaryButton" class="primary-button" type="button">JACK IN</button>
-          <div class="button-row">
-            <button id="shuffleButton" class="secondary-button" type="button">SHUFFLE</button>
-            <button id="restartButton" class="secondary-button" type="button" hidden>REBOOT</button>
-            <button id="newLayoutButton" class="secondary-button" type="button" hidden>NEW LAYOUT</button>
-            <button id="enterSeedButton" class="secondary-button" type="button">ENTER SEED</button>
-            <button id="favoritesButton" class="secondary-button" type="button">FAVORITES</button>
+            <button id="shuffleButton" class="secondary-button" type="button"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 5h3c4 0 6 10 10 10h3m-3-3 3 3-3 3M2 15h3c1.3 0 2.2-1 3-2.1M12 7c1-1.3 2-2 3-2h3m-3-3 3 3-3 3"/></svg>SHUFFLE</button>
           </div>
         </div>
 

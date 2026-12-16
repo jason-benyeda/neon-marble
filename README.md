@@ -18,11 +18,11 @@ The app launches in landscape mode. Hold the phone level, tap **Jack In**, then 
 - **Goal:** Collect `A`, `B`, and `C`, then enter `EXIT`
 - **Hazard:** Lose one life, three seconds, and respawn at the latest checkpoint
 
-The project uses SwiftUI and SpriteKit with no third-party dependencies or external assets.
+The iPhone app uses SwiftUI and SpriteKit. Both versions draw the arena and moving pieces in code. The title art and backdrop live in [simulator/](./simulator) as `neon-marble.png` and `horizon.jpg`. Xcode bundles those same files for offline play.
 
 ## Layouts and seeds
 
-Every run gets a new random layout, identified by the seed shown beside the arena. To play a favorite again, tap **Enter Seed** on the start or results screen and type its seed. Any word of up to eight letters and numbers works too. After a run, **Replay This One** repeats the same layout.
+The title screen previews the actual maze. Tap **Shuffle** to try another layout or **Jack In** to play the one shown. To play a favorite again, tap **Enter Seed** on the start or results screen and type its seed. Any word of up to eight letters and numbers works too. After a run, **Replay This One** repeats the same layout.
 
 Tap the star next to a seed to save it. **Favorites** shows every saved layout as a small map; tap one to play it. Favorites are stored on the device.
 

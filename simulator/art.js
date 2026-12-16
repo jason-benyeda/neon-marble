@@ -88,15 +88,20 @@ const NeonArt = (() => {
   function drawFloor(ctx, level) {
     ctx.fillStyle = "#03040d";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    radial(ctx, WIDTH / 2, HEIGHT / 2, 620, [[0, "rgb(18,26,61)"], [1, "rgb(3,4,13)"]]);
+    radial(ctx, WIDTH / 2, HEIGHT / 2, 620, [[0, "rgb(22,20,61)"], [1, "rgb(3,4,13)"]]);
     // Color zones guide the eye from the spawn to the exit.
     radial(ctx, level.spawn.x, level.spawn.y, 330, [[0, rgba(VIOLET, 0.22)], [1, rgba(VIOLET, 0)]]);
     radial(ctx, level.exit.x, level.exit.y, 360, [[0, rgba(CYAN, 0.2)], [1, rgba(CYAN, 0)]]);
 
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(33, 33, WIDTH - 66, HEIGHT - 66, 8);
+    ctx.clip();
     drawHexPlating(ctx);
     drawCircuits(ctx, [level.spawn, ...level.uplinks, level.exit]);
 
-    const shadowed = [[CYAN, 0.55, 70, 0, 0], [[0, 0, 0], 1, 24, 14, 18]];
+    ctx.restore();
+    const shadowed = [[CYAN, 0.46, 42, 0, 0], [[0, 0, 0], 1, 13, 6, 10]];
     ctx.fillStyle = "#000";
     const castShadows = fill => shadowed.forEach(([color, alpha, blur, x, y]) => {
       ctx.save();
@@ -118,8 +123,8 @@ const NeonArt = (() => {
       for (let row = 0; row <= HEIGHT / stepY + 1; row += 1) {
         // Cheap fixed hash, so the plating looks varied but never changes.
         const hash = (column * 73 + row * 151 + column * row * 37) % 29;
-        ctx.fillStyle = hash === 0 ? rgba(CYAN, 0.1)
-          : hash === 1 ? rgba(VIOLET, 0.16)
+        ctx.fillStyle = hash === 0 ? rgba(CYAN, 0.045)
+          : hash === 1 ? rgba(VIOLET, 0.08)
           : `rgba(255,255,255,${(hash % 5) * 0.006})`;
         hexagon(ctx, column * stepX, row * stepY + (column % 2 ? stepY / 2 : 0), radius - 1.5);
         ctx.fill();
@@ -144,7 +149,7 @@ const NeonArt = (() => {
       for (let lane = 0; lane < 3; lane += 1) {
         ctx.save();
         ctx.translate(lane * 7, lane * 7);
-        ctx.strokeStyle = rgba(color, 0.3 - lane * 0.07);
+        ctx.strokeStyle = rgba(color, 0.15 - lane * 0.04);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         [start, bend, end].forEach(point => ctx.lineTo(point.x, point.y));
@@ -165,12 +170,16 @@ const NeonArt = (() => {
       const drawPanels = (paths, boundsList) => {
         paths.forEach(([path, rule], index) => {
           const bounds = boundsList[index];
+          // The reflection runs across the rail, independent of its length.
+          const vertical = bounds.height > bounds.width;
           const gradient = ctx.createLinearGradient(
-            bounds.x, bounds.y, bounds.x + Math.min(bounds.width, 300), bounds.y + bounds.height
+            bounds.x, bounds.y, bounds.x + (vertical ? bounds.width : 0), bounds.y + (vertical ? 0 : bounds.height)
           );
-          gradient.addColorStop(0, "rgb(69,92,138)");
-          gradient.addColorStop(0.5, "rgb(33,46,82)");
-          gradient.addColorStop(1, "rgb(18,23,51)");
+          gradient.addColorStop(0, "#627cbb");
+          gradient.addColorStop(0.18, "#344b86");
+          gradient.addColorStop(0.48, "#101533");
+          gradient.addColorStop(0.78, "#263c73");
+          gradient.addColorStop(1, "#080a1b");
           ctx.fillStyle = gradient;
           path(ctx);
           ctx.fill(rule);
@@ -187,6 +196,7 @@ const NeonArt = (() => {
         ctx.roundRect(FRAME.x + inset, FRAME.y + inset, FRAME.width - THICKNESS, FRAME.height - THICKNESS, 8);
       });
 
+      drawTrim(ctx);
       drawPanels(level.walls.map(wall => [target => panelPath(target, wall), "nonzero"]), level.walls);
       level.walls.forEach(wall => drawTube(ctx, () => {
         if (wall.width > wall.height) {
@@ -200,6 +210,33 @@ const NeonArt = (() => {
         }
       }));
     });
+  }
+
+  // Violet corner lights and alignment ticks on the outer casing.
+  function drawTrim(ctx) {
+    for (const x of [1, -1]) {
+      for (const y of [1, -1]) {
+        ctx.save();
+        ctx.translate(x < 0 ? WIDTH : 0, y < 0 ? HEIGHT : 0);
+        ctx.scale(x, y);
+        ctx.strokeStyle = "#aa88ff";
+        ctx.lineWidth = 4;
+        setShadow(ctx, "#8552ff", 10);
+        ctx.beginPath();
+        ctx.moveTo(16, 96);
+        ctx.lineTo(16, 34);
+        ctx.lineTo(34, 16);
+        ctx.lineTo(96, 16);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.fillStyle = "#7387c0";
+    for (let i = -20; i <= 20; i++) {
+      const length = i % 5 === 0 ? 7 : 3;
+      ctx.fillRect(WIDTH / 2 + i * 18, 18 - length, 2, length);
+      ctx.fillRect(WIDTH / 2 + i * 18, HEIGHT - 18, 2, length);
+    }
   }
 
   // The sliver of a shape that a shifted copy of itself doesn't cover.
@@ -228,11 +265,12 @@ const NeonArt = (() => {
       path();
       ctx.stroke();
     };
-    stroke("rgb(3,5,15)", 8);
+    stroke("#03051b", 11);
+    stroke("#0d5bd9", 7);
     setShadow(ctx, rgba(CYAN), 16);
-    stroke(rgba(CYAN), 3.5);
+    stroke(rgba(CYAN), 4.5);
     setShadow(ctx, "transparent", 0);
-    stroke("rgba(255,255,255,0.9)", 1.3);
+    stroke("rgba(255,255,255,0.95)", 2);
     ctx.restore();
   }
 
@@ -251,33 +289,30 @@ const NeonArt = (() => {
   });
 
   const vortex = (radius, color, arms) => makeSprite(radius, ctx => {
-    radial(ctx, 0, 0, radius, [[0, "#000"], [0.35, rgba(color, 0.35)], [1, rgba(color, 0.08)]]);
-    ctx.lineCap = "round";
-    setShadow(ctx, rgba(color), 4);
-    for (let arm = 0; arm < arms; arm += 1) {
-      let previous = null;
-      for (let step = 0; step <= 26; step += 1) {
-        const progress = step / 26;
-        const length = radius * (0.22 + progress * 0.7);
-        // Arms trail clockwise on screen, as they do in the app.
-        const angle = arm / arms * TAU + progress * 2.5;
-        const point = [Math.cos(angle) * length, Math.sin(angle) * length];
-        if (previous) {
-          ctx.strokeStyle = rgba(lighter(color, 0.65 * (1 - progress)), 1 - progress * 0.85);
-          ctx.lineWidth = 1 + (1 - progress) * 2.5;
-          ctx.beginPath();
-          ctx.moveTo(...previous);
-          ctx.lineTo(...point);
-          ctx.stroke();
-        }
-        previous = point;
-      }
+    // Tapered ribbons around a dark center, with a bright leading edge.
+    radial(ctx, 0, 0, radius, [
+      [0, "#030218"], [0.3, "#0c0325"], [0.58, rgba(color, 0.52)], [1, "#0a0321"]
+    ]);
+    ctx.scale(radius, radius);
+    for (let arm = 0; arm < arms; arm++) {
+      ctx.rotate(TAU / arms);
+      ctx.beginPath();
+      ctx.moveTo(0.28, 0);
+      ctx.bezierCurveTo(0.28, -0.41, -0.23, -0.78, -0.71, -0.58);
+      ctx.bezierCurveTo(-0.18, -0.96, 0.59, -0.51, 0.28, 0);
+      ctx.fillStyle = rgba(lighter(color, 0.42));
+      ctx.fill();
     }
+    ctx.strokeStyle = rgba(lighter(color, 0.7));
+    ctx.lineWidth = 0.065;
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.28, 0, TAU);
+    ctx.stroke();
   });
 
   // A serrated ring that marks hazards as dangerous by shape as well as color.
   const sawRing = (radius, color) => makeSprite(radius + 14, ctx => {
-    const teeth = 12;
+    const teeth = 10;
     ctx.beginPath();
     for (let tooth = 0; tooth < teeth; tooth += 1) {
       const start = tooth / teeth * TAU;
@@ -289,8 +324,15 @@ const NeonArt = (() => {
     ctx.moveTo(radius - 6, 0);
     ctx.arc(0, 0, radius - 6, 0, TAU);
     setShadow(ctx, rgba(color), 8);
-    ctx.fillStyle = rgba(lighter(color, 0.15));
+    const edge = ctx.createRadialGradient(0, 0, radius - 6, 0, 0, radius + 6);
+    edge.addColorStop(0, "#ff99bb");
+    edge.addColorStop(0.38, "#ff156c");
+    edge.addColorStop(1, "#ff669b");
+    ctx.fillStyle = edge;
     ctx.fill("evenodd");
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = "#ffd1e2";
+    ctx.stroke();
   });
 
   const segmentedRing = (radius, color, segments, width) => makeSprite(radius + 12, ctx => {
@@ -308,18 +350,42 @@ const NeonArt = (() => {
   const uplinkPad = (radius, color) => makeSprite(radius + 12, ctx => {
     ctx.save();
     setShadow(ctx, rgba(color), 10);
-    ctx.fillStyle = "rgb(36,26,13)";
+    const gold = ctx.createLinearGradient(0, -radius, 0, radius);
+    gold.addColorStop(0, "#fffbc6");
+    gold.addColorStop(0.55, "#ffad14");
+    gold.addColorStop(1, "#ff7300");
+    ctx.fillStyle = gold;
     hexagon(ctx, 0, 0, radius);
     ctx.fill();
     ctx.restore();
-    ctx.save();
-    ctx.clip();
-    radial(ctx, 0, 0, radius, [[0, rgba(color, 0.5)], [1, rgba(color, 0.06)]]);
-    ctx.restore();
-    ctx.strokeStyle = rgba(color);
-    ctx.lineWidth = 2.5;
+    ctx.fillStyle = "#3b180a";
+    hexagon(ctx, 0, 0, radius - 5);
+    ctx.fill();
+    ctx.strokeStyle = "#fff2b6";
+    ctx.lineWidth = 1.6;
     hexagon(ctx, 0, 0, radius);
     ctx.stroke();
+  });
+
+  const lock = makeSprite(22, ctx => {
+    ctx.fillStyle = "#091631";
+    ctx.beginPath();
+    ctx.arc(0, 0, 21, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle = "#acf9ff";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, -4, 7, Math.PI, TAU);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-11, -4, 22, 15, 3);
+    ctx.fill();
+    ctx.fillStyle = "#071128";
+    ctx.fillRect(-2, 0, 4, 7);
+  });
+
+  const shadow = makeSprite(29, ctx => {
+    radial(ctx, 0, 0, 29, [[0, "#000"], [0.58, "#010218e0"], [1, "#0000"]]);
   });
 
   // MARK: Marble
@@ -388,18 +454,19 @@ const NeonArt = (() => {
           const cyanLine = 1 - smooth(0.05, 0.12, Math.min(qx, qy));
           const pinkLine = 1 - smooth(0.08, 0.16, qz);
           const diffuse = Math.max(0, nx * light[0] + ny * light[1] + nz * light[2]);
-          const rim = Math.pow(1 - nz, 2.5) * 0.8;
+          const rim = smooth(0.76, 1, radius);
+          const reflection = 1 - smooth(0.02, 0.13, Math.abs(2 * ny * nz - 0.78));
           const shine = Math.pow(Math.max(0, nx * halfway[0] + ny * halfway[1] + nz * halfway[2]), 60);
           const channel = (dark, bright, cyan, pink, edge) => {
             let value = dark + (bright - dark) * diffuse;
             value += (cyan * (0.5 + diffuse) - value) * cyanLine;
             value += (pink * (0.65 + 0.6 * diffuse) - value) * pinkLine;
-            return (value + edge * rim + shine) * 255;
+            return (value + edge * rim + shine + reflection * 0.35) * 255;
           };
-          pixels.data[index] = channel(0.2, 0.9, 0, 1, 0.15);
-          pixels.data[index + 1] = channel(0.27, 0.96, 0.55, 0.1, 0.8);
-          pixels.data[index + 2] = channel(0.42, 1, 0.8, 0.52, 1);
-          pixels.data[index + 3] = (1 - smooth(0.93, 1, radius)) * 255;
+          pixels.data[index] = channel(0.04, 0.98, 0, 1, 0.78);
+          pixels.data[index + 1] = channel(0.06, 1, 0.72, 0.06, 0.94);
+          pixels.data[index + 2] = channel(0.24, 1, 1, 0.58, 1);
+          pixels.data[index + 3] = (1 - smooth(0.965, 1, radius)) * 255;
         }
       }
       this.ctx.putImageData(pixels, 0, 0);
@@ -431,6 +498,6 @@ const NeonArt = (() => {
   }
 
   return {
-    CYAN, MAGENTA, AMBER, arena, glow, shockwave, vortex, sawRing, segmentedRing, uplinkPad, Marble, drawMap
+    CYAN, MAGENTA, AMBER, arena, glow, shockwave, vortex, sawRing, segmentedRing, uplinkPad, lock, shadow, Marble, drawMap
   };
 })();
