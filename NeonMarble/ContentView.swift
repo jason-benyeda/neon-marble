@@ -1,4 +1,3 @@
-import SpriteKit
 import SwiftUI
 
 struct ContentView: View {
@@ -51,9 +50,10 @@ struct ContentView: View {
                             .frame(width: width * 0.40)
                     } else {
                         leftColumn.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.clear.contentShape(Rectangle()).onTapGesture { viewModel.scene.jump() })
                     }
                     VStack(spacing: 4) {
-                        SpriteView(scene: viewModel.scene)
+                        BoardView(game: viewModel.scene)
                             .frame(width: board, height: board * 0.75)
                             .clipShape(RoundedRectangle(cornerRadius: board * 0.038))
                             .shadow(color: .blue.opacity(0.24), radius: 14)
@@ -73,6 +73,7 @@ struct ContentView: View {
                     }
                     if !ready {
                         rightColumn.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.clear.contentShape(Rectangle()).onTapGesture { viewModel.scene.jump() })
                     }
                 }
                 .frame(width: width, height: height)
@@ -201,7 +202,7 @@ struct ContentView: View {
                     .scaledToFit()
                     .frame(maxWidth: proxy.size.width * 0.94, maxHeight: proxy.size.height * 0.52)
                     .accessibilityLabel("Neon Marble")
-                Text("Tilt to roll. Sync all three uplinks.\nReach the exit before time runs out.")
+                Text("Tilt to roll. Tap to jump.\nSync all three uplinks and reach the exit.")
                     .font(.system(size: 13, weight: .medium))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.white)

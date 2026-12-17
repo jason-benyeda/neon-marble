@@ -1,5 +1,3 @@
-// Procedurally drawn artwork, matching NeonMarble/ArenaArt.swift. Each piece is rendered
-// once to an offscreen canvas; only the marble is shaded per frame.
 const NeonArt = (() => {
   "use strict";
 
@@ -77,13 +75,8 @@ const NeonArt = (() => {
     ctx.roundRect(wall.x, wall.y, wall.width, wall.height, 7);
   }
 
-  // The whole static arena: floor, shadows, and walls.
-  function arena(level) {
-    return makeCanvas(WIDTH, HEIGHT, ctx => {
-      drawFloor(ctx, level);
-      ctx.drawImage(wallLayer(level), 0, 0, WIDTH, HEIGHT);
-    });
-  }
+  // The hex deck and baked light spill form the floor texture beneath the 3D rails.
+  const floor = level => makeCanvas(WIDTH, HEIGHT, ctx => drawFloor(ctx, level));
 
   function drawFloor(ctx, level) {
     ctx.fillStyle = "#03040d";
@@ -164,117 +157,6 @@ const NeonArt = (() => {
       }
     }
   }
-
-  function wallLayer(level) {
-    return makeCanvas(WIDTH, HEIGHT, ctx => {
-      const drawPanels = (paths, boundsList) => {
-        paths.forEach(([path, rule], index) => {
-          const bounds = boundsList[index];
-          // The reflection runs across the rail, independent of its length.
-          const vertical = bounds.height > bounds.width;
-          const gradient = ctx.createLinearGradient(
-            bounds.x, bounds.y, bounds.x + (vertical ? bounds.width : 0), bounds.y + (vertical ? 0 : bounds.height)
-          );
-          gradient.addColorStop(0, "#627cbb");
-          gradient.addColorStop(0.18, "#344b86");
-          gradient.addColorStop(0.48, "#101533");
-          gradient.addColorStop(0.78, "#263c73");
-          gradient.addColorStop(1, "#080a1b");
-          ctx.fillStyle = gradient;
-          path(ctx);
-          ctx.fill(rule);
-        });
-        // Bevel the combined outline, so walls that meet look like one piece.
-        [["rgba(158,217,255,0.75)", 2], ["rgba(0,0,0,0.65)", -2]].forEach(([color, offset]) => {
-          ctx.drawImage(edgeLayer(paths, color, offset), 0, 0, WIDTH, HEIGHT);
-        });
-      };
-
-      drawPanels([[framePath, "evenodd"]], [FRAME]);
-      drawTube(ctx, () => {
-        const inset = THICKNESS / 2;
-        ctx.roundRect(FRAME.x + inset, FRAME.y + inset, FRAME.width - THICKNESS, FRAME.height - THICKNESS, 8);
-      });
-
-      drawTrim(ctx);
-      drawPanels(level.walls.map(wall => [target => panelPath(target, wall), "nonzero"]), level.walls);
-      level.walls.forEach(wall => drawTube(ctx, () => {
-        if (wall.width > wall.height) {
-          const y = wall.y + wall.height / 2;
-          ctx.moveTo(wall.x + 14, y);
-          ctx.lineTo(wall.x + wall.width - 14, y);
-        } else {
-          const x = wall.x + wall.width / 2;
-          ctx.moveTo(x, wall.y + 14);
-          ctx.lineTo(x, wall.y + wall.height - 14);
-        }
-      }));
-    });
-  }
-
-  // Violet corner lights and alignment ticks on the outer casing.
-  function drawTrim(ctx) {
-    for (const x of [1, -1]) {
-      for (const y of [1, -1]) {
-        ctx.save();
-        ctx.translate(x < 0 ? WIDTH : 0, y < 0 ? HEIGHT : 0);
-        ctx.scale(x, y);
-        ctx.strokeStyle = "#aa88ff";
-        ctx.lineWidth = 4;
-        setShadow(ctx, "#8552ff", 10);
-        ctx.beginPath();
-        ctx.moveTo(16, 96);
-        ctx.lineTo(16, 34);
-        ctx.lineTo(34, 16);
-        ctx.lineTo(96, 16);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-    ctx.fillStyle = "#7387c0";
-    for (let i = -20; i <= 20; i++) {
-      const length = i % 5 === 0 ? 7 : 3;
-      ctx.fillRect(WIDTH / 2 + i * 18, 18 - length, 2, length);
-      ctx.fillRect(WIDTH / 2 + i * 18, HEIGHT - 18, 2, length);
-    }
-  }
-
-  // The sliver of a shape that a shifted copy of itself doesn't cover.
-  function edgeLayer(paths, color, offset) {
-    return makeCanvas(WIDTH, HEIGHT, ctx => {
-      const fillAll = () => paths.forEach(([path, rule]) => { path(ctx); ctx.fill(rule); });
-      ctx.fillStyle = "#000";
-      fillAll();
-      ctx.globalCompositeOperation = "source-in";
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.fillStyle = "#000";
-      ctx.translate(offset, offset);
-      fillAll();
-    });
-  }
-
-  function drawTube(ctx, path) {
-    ctx.save();
-    ctx.lineCap = "round";
-    const stroke = (color, width) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      path();
-      ctx.stroke();
-    };
-    stroke("#03051b", 11);
-    stroke("#0d5bd9", 7);
-    setShadow(ctx, rgba(CYAN), 16);
-    stroke(rgba(CYAN), 4.5);
-    setShadow(ctx, "transparent", 0);
-    stroke("rgba(255,255,255,0.95)", 2);
-    ctx.restore();
-  }
-
-  // MARK: Sprites
 
   const glow = color => makeSprite(64, ctx => {
     radial(ctx, 0, 0, 64, [
@@ -388,91 +270,6 @@ const NeonArt = (() => {
     radial(ctx, 0, 0, 29, [[0, "#000"], [0.58, "#010218e0"], [1, "#0000"]]);
   });
 
-  // MARK: Marble
-
-  // A polished sphere shaded per pixel, so its inlaid bands visibly roll.
-  class Marble {
-    constructor() {
-      this.size = 96;
-      this.canvas = document.createElement("canvas");
-      this.canvas.width = this.size;
-      this.canvas.height = this.size;
-      this.ctx = this.canvas.getContext("2d");
-      this.pixels = this.ctx.createImageData(this.size, this.size);
-      this.orientation = [0.955, 0.25, 0.15, 0.05]; // quaternion: w, x, y, z
-      this.roll(0, 0.001);
-    }
-
-    // Rolls by a distance in canvas units (y down).
-    roll(dx, dy) {
-      const length = Math.hypot(dx, dy);
-      if (!length) return;
-      const half = length / 18 / 2;
-      const sin = Math.sin(half) / length;
-      const [aw, ax, ay] = [Math.cos(half), dy * sin, dx * sin];
-      const [bw, bx, by, bz] = this.orientation;
-      const product = [
-        aw * bw - ax * bx - ay * by,
-        aw * bx + ax * bw + ay * bz,
-        aw * by + ay * bw - ax * bz,
-        aw * bz + ax * by - ay * bx
-      ];
-      const norm = Math.hypot(...product);
-      this.orientation = product.map(value => value / norm);
-      this.shade();
-    }
-
-    shade() {
-      const [w, x, y, z] = this.orientation;
-      // Transposed, to go from view space to the marble's own space.
-      const m = [
-        1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y),
-        2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x),
-        2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)
-      ];
-      const smooth = (low, high, value) => {
-        const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
-        return t * t * (3 - 2 * t);
-      };
-      const light = [-0.424, 0.566, 0.707];
-      const halfway = [-0.23, 0.306, 0.924];
-      const { size, pixels } = this;
-      for (let row = 0; row < size; row += 1) {
-        for (let column = 0; column < size; column += 1) {
-          const index = (row * size + column) * 4;
-          const nx = (column + 0.5) / size * 2 - 1;
-          const ny = 1 - (row + 0.5) / size * 2;
-          const radius = Math.hypot(nx, ny);
-          if (radius >= 1) {
-            pixels.data[index + 3] = 0;
-            continue;
-          }
-          const nz = Math.sqrt(1 - radius * radius);
-          const qx = Math.abs(m[0] * nx + m[1] * ny + m[2] * nz);
-          const qy = Math.abs(m[3] * nx + m[4] * ny + m[5] * nz);
-          const qz = Math.abs(m[6] * nx + m[7] * ny + m[8] * nz);
-          const cyanLine = 1 - smooth(0.05, 0.12, Math.min(qx, qy));
-          const pinkLine = 1 - smooth(0.08, 0.16, qz);
-          const diffuse = Math.max(0, nx * light[0] + ny * light[1] + nz * light[2]);
-          const rim = smooth(0.76, 1, radius);
-          const reflection = 1 - smooth(0.02, 0.13, Math.abs(2 * ny * nz - 0.78));
-          const shine = Math.pow(Math.max(0, nx * halfway[0] + ny * halfway[1] + nz * halfway[2]), 60);
-          const channel = (dark, bright, cyan, pink, edge) => {
-            let value = dark + (bright - dark) * diffuse;
-            value += (cyan * (0.5 + diffuse) - value) * cyanLine;
-            value += (pink * (0.65 + 0.6 * diffuse) - value) * pinkLine;
-            return (value + edge * rim + shine + reflection * 0.35) * 255;
-          };
-          pixels.data[index] = channel(0.04, 0.98, 0, 1, 0.78);
-          pixels.data[index + 1] = channel(0.06, 1, 0.72, 0.06, 0.94);
-          pixels.data[index + 2] = channel(0.24, 1, 1, 0.58, 1);
-          pixels.data[index + 3] = (1 - smooth(0.965, 1, radius)) * 255;
-        }
-      }
-      this.ctx.putImageData(pixels, 0, 0);
-    }
-  }
-
   // A simplified overhead map of a layout.
   function drawMap(canvas, level) {
     const ctx = canvas.getContext("2d");
@@ -498,6 +295,6 @@ const NeonArt = (() => {
   }
 
   return {
-    CYAN, MAGENTA, AMBER, arena, glow, shockwave, vortex, sawRing, segmentedRing, uplinkPad, lock, shadow, Marble, drawMap
+    CYAN, MAGENTA, AMBER, floor, glow, shockwave, vortex, sawRing, segmentedRing, uplinkPad, lock, shadow, drawMap
   };
 })();

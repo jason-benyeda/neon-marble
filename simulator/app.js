@@ -3,7 +3,8 @@
 
   const $ = selector => document.querySelector(selector);
   const canvas = $("#arena");
-  const ctx = canvas.getContext("2d");
+  const board = new NeonBoard(canvas);
+  const tilt = { x: 0, y: 0 };
   const overlay = $("#overlay");
   const tuning = { ...NeonPhysics.defaults };
   const debug = new URLSearchParams(location.search).get("debug") === "1";
@@ -11,7 +12,6 @@
   let pull = noPull;
   let tuner;
 
-  const { width: WIDTH, height: HEIGHT } = NeonLevel.SIZE;
   const BALL_RADIUS = NeonLevel.MARBLE_RADIUS;
   const UPLINK_RADIUS = 20;
   const EXIT_RADIUS = 35;
@@ -20,24 +20,16 @@
   const FAVORITES_KEY = "neon-marble-favorites";
   const TAU = Math.PI * 2;
 
-  const boundary = [
-    { x: 32, y: 23, width: 960, height: 22 },
-    { x: 32, y: 723, width: 960, height: 22 },
-    { x: 23, y: 24, width: 22, height: 720 },
-    { x: 979, y: 24, width: 22, height: 720 }
-  ];
   const keys = new Set();
 
   // Layout
   let level;
-  let walls = [];
   let hazards = [];
   let checkpoints = [];
-  let arenaImage;
 
   // Run
   let phase = "ready";
-  let ball = { x: 0, y: 0, vx: 0, vy: 0 };
+  let ball;
   let spawn = { x: 0, y: 0 };
   let timeRemaining = RUN_TIME;
   let score = 0;
@@ -59,33 +51,14 @@
   let trail = [];
   let sparks = [];
   let waves = [];
-  const marble = new NeonArt.Marble();
-  const art = {
-    cyanGlow: NeonArt.glow(NeonArt.CYAN),
-    magentaGlow: NeonArt.glow(NeonArt.MAGENTA),
-    amberGlow: NeonArt.glow(NeonArt.AMBER),
-    cyanWave: NeonArt.shockwave(NeonArt.CYAN),
-    magentaWave: NeonArt.shockwave(NeonArt.MAGENTA),
-    amberWave: NeonArt.shockwave(NeonArt.AMBER),
-    spawnRing: NeonArt.segmentedRing(29, NeonArt.CYAN, 4, 2.5),
-    pad: NeonArt.uplinkPad(24, NeonArt.AMBER),
-    padRing: NeonArt.segmentedRing(30, NeonArt.AMBER, 3, 2),
-    exitVortex: NeonArt.vortex(34, NeonArt.CYAN, 7),
-    exitRing: NeonArt.segmentedRing(39, NeonArt.CYAN, 8, 4)
-  };
-
   // MARK: Layouts and favorites
 
   function loadLevel(seed) {
     level = NeonLevel.generate(seed);
-    walls = [...level.walls, ...boundary];
-    checkpoints = level.uplinks.map((point, index) => ({ ...point, name: "ABC"[index], collected: false, fade: 0 }));
-    hazards = level.hazards.map(hazard => ({
-      ...hazard,
-      vortex: NeonArt.vortex(hazard.radius - 4, NeonArt.MAGENTA, 5),
-      saw: NeonArt.sawRing(hazard.radius, NeonArt.MAGENTA)
-    }));
-    arenaImage = NeonArt.arena(level);
+
+    checkpoints = level.uplinks.map((point, index) => ({ ...point, name: "ABC"[index], collected: false }));
+    hazards = level.hazards;
+    board.load(level);
     resetState();
   }
 
@@ -95,9 +68,9 @@
     lives = 3;
     hazardCooldown = 0;
     spawn = { ...level.spawn };
-    checkpoints.forEach(checkpoint => { checkpoint.collected = false; checkpoint.fade = 0; });
-    pointerActive = false;
-    pointerInput = { x: 0, y: 0 };
+    checkpoints.forEach(checkpoint => { checkpoint.collected = false; });
+    releasePointer();
+    keys.clear();
     trail = [];
     sparks = [];
     waves = [];
@@ -203,7 +176,7 @@
       title.textContent = { paused: "PAUSED", won: "SECTOR CLEAR", lost: "RUN TERMINATED" }[phase];
     }
     $("#copy").textContent = phase === "ready"
-      ? "Sync all three uplinks and reach the exit.\nSteer with arrow keys, WASD, or drag."
+      ? "Sync three uplinks. Reach the exit.\nTilt, drag, or use WASD / arrows to roll.\nTap or press Space to jump."
       : finished ? `Score ${score}` : "";
     $("#copy").hidden = phase === "paused";
 
@@ -268,43 +241,14 @@
 
   function respawn() {
     pull = noPull;
-    ball = { x: spawn.x, y: spawn.y, vx: 0, vy: 0 };
+    tilt.x = tilt.y = 0;
+    ball = NeonPhysics.createBall(spawn);
+    trail = [];
   }
 
-  function hitWall(wall) {
-    const closestX = Math.max(wall.x, Math.min(ball.x, wall.x + wall.width));
-    const closestY = Math.max(wall.y, Math.min(ball.y, wall.y + wall.height));
-    let dx = ball.x - closestX;
-    let dy = ball.y - closestY;
-    const distanceSquared = dx * dx + dy * dy;
-    if (distanceSquared >= BALL_RADIUS * BALL_RADIUS) return;
-
-    let push = BALL_RADIUS - Math.sqrt(distanceSquared);
-    if (distanceSquared === 0) {
-      // The center is inside the wall: leave by the nearest side.
-      const sides = [
-        [ball.x - wall.x, -1, 0],
-        [wall.x + wall.width - ball.x, 1, 0],
-        [ball.y - wall.y, 0, -1],
-        [wall.y + wall.height - ball.y, 0, 1]
-      ];
-      const [depth, sideX, sideY] = sides.reduce((best, side) => (side[0] < best[0] ? side : best));
-      dx = sideX;
-      dy = sideY;
-      push = depth + BALL_RADIUS;
-    }
-
-    const distance = Math.hypot(dx, dy);
-    const nx = dx / distance;
-    const ny = dy / distance;
-    ball.x += nx * push;
-    ball.y += ny * push;
-
-    const velocityAlongNormal = ball.vx * nx + ball.vy * ny;
-    if (velocityAlongNormal < 0) {
-      ball.vx -= (1 + tuning.bounce / 100) * velocityAlongNormal * nx;
-      ball.vy -= (1 + tuning.bounce / 100) * velocityAlongNormal * ny;
-    }
+  function jump() {
+    if (phase !== "playing" || !NeonPhysics.jump(ball, tuning)) return;
+    waves.push({ ...ball, color: "cyan", age: 0 });
   }
 
   const touches = (target, radius) => Math.hypot(ball.x - target.x, ball.y - target.y) < radius + BALL_RADIUS;
@@ -367,14 +311,13 @@
     }
 
     const input = getInput();
-    const previous = { x: ball.x, y: ball.y };
+    const wasGrounded = ball.grounded;
     // Bound travel between collision checks even with high acceleration and no drag.
-    const speed = Math.hypot(ball.vx, ball.vy);
-    const steps = Math.max(1, Math.ceil((speed + 100) * delta / BALL_RADIUS));
+    const speed = Math.hypot(ball.vx, ball.vy, ball.vz);
+    const steps = Math.max(1, Math.ceil(delta * 120), Math.ceil((speed + 120) * delta / (BALL_RADIUS * 0.6)));
     for (let i = 0; i < steps; i++) {
-      pull = hazardCooldown > 0 ? noPull : NeonPhysics.attraction(ball, level, tuning);
-      NeonPhysics.advance(ball, input, pull, tuning, delta / steps);
-      walls.forEach(hitWall);
+      pull = NeonPhysics.step(ball, tilt, input, level, tuning, delta / steps, hazardCooldown > 0);
+      if (ball.z > 8) continue;
       if (hazardCooldown <= 0 && hazards.some(h => touches(h, h.radius * NeonLevel.HAZARD_HIT_SCALE))) {
         hitHazard();
         updateHud();
@@ -390,8 +333,8 @@
       }
     }
 
-    marble.roll(ball.x - previous.x, ball.y - previous.y);
-    if (Math.hypot(ball.vx, ball.vy) > 40) trail.push({ x: ball.x, y: ball.y, life: 1 });
+    if (!wasGrounded && ball.grounded) waves.push({ ...ball, color: "cyan", age: 0 });
+    if (Math.hypot(ball.vx, ball.vy) > 40) trail.push({ x: ball.x, y: ball.y, z: ball.z, life: 1 });
 
     updateHud();
   }
@@ -420,105 +363,18 @@
     sparks = sparks.filter(spark => spark.life > 0);
     waves.forEach(wave => { wave.age += delta / 0.45; });
     waves = waves.filter(wave => wave.age < 1);
-    checkpoints.forEach(checkpoint => {
-      if (checkpoint.collected) checkpoint.fade = Math.min(1, checkpoint.fade + delta / 0.2);
-    });
   }
 
-  function drawSprite(sprite, x, y, { rotation = 0, alpha = 1, radius = sprite.radius, add = false } = {}) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rotation);
-    ctx.globalAlpha = Math.max(0, alpha);
-    if (add) ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(sprite.image, -radius, -radius, radius * 2, radius * 2);
-    ctx.restore();
-  }
-
-  function drawLabel(text, x, y, size, alpha = 1, color = "#fff") {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = color;
-    ctx.font = `bold ${size}px Menlo, Consolas, monospace`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, x, y);
-    ctx.restore();
-  }
-
-  function draw() {
-    ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
-    ctx.drawImage(arenaImage, 0, 0, WIDTH, HEIGHT);
-    drawSprite(art.spawnRing, level.spawn.x, level.spawn.y, { alpha: 0.72 });
-
-    if (tuner?.showZones && tuning.pull > 0) {
-      ctx.save();
-      ctx.strokeStyle = "#ff71b799";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 6]);
-      for (const hazard of hazards) {
-        ctx.beginPath();
-        ctx.arc(hazard.x, hazard.y, tuning.reach, 0, TAU);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    const pulse = period => 0.5 + 0.5 * Math.sin(clock * TAU / period);
-
-    checkpoints.forEach(checkpoint => {
-      if (checkpoint.fade >= 1) return;
-      const alpha = 1 - checkpoint.fade;
-      const grow = 1 + checkpoint.fade * 0.6;
-      const { x, y } = checkpoint;
-      drawSprite(art.amberGlow, x, y, { radius: 60, alpha: alpha * (0.25 + 0.35 * pulse(1.4)), add: true });
-      drawSprite(art.pad, x, y, { radius: art.pad.radius * grow, alpha });
-      drawSprite(art.padRing, x, y, { radius: art.padRing.radius * grow, alpha, rotation: -clock * TAU / 6 });
-      drawLabel(checkpoint.name, x, y + 1, 20, alpha);
+  function draw(delta = 0) {
+    board.render({
+      ball, tilt, checkpoints, clock, delta, phase, waves, sparks, trail,
+      range: tuner?.showZones && tuning.pull ? tuning.reach : 0,
+      unlocked: allCollected()
     });
-
-    const unlocked = allCollected();
-    const exitAlpha = unlocked ? 1 : 0.62;
-    const exitScale = unlocked ? 1 + 0.1 * pulse(0.9) : 1;
-    const { x: exitX, y: exitY } = level.exit;
-    drawSprite(art.cyanGlow, exitX, exitY, { radius: 90 * exitScale, alpha: exitAlpha * 0.6, add: true });
-    drawSprite(art.exitVortex, exitX, exitY, {
-      radius: art.exitVortex.radius * exitScale, alpha: exitAlpha, rotation: -clock * TAU / 3
-    });
-    drawSprite(art.exitRing, exitX, exitY, {
-      radius: art.exitRing.radius * exitScale, alpha: exitAlpha, rotation: clock * TAU / 8
-    });
-    if (unlocked) drawLabel("EXIT", exitX, exitY + 1, 16);
-    else drawSprite(NeonArt.lock, exitX, exitY);
-
-    hazards.forEach((hazard, index) => {
-      const { x, y, radius } = hazard;
-      const strength = 0.3 + 0.4 * (0.5 + 0.5 * Math.sin(clock * TAU / 1.1 + index));
-      drawSprite(art.magentaGlow, x, y, { radius: radius * 2.3, alpha: strength, add: true });
-      drawSprite(hazard.vortex, x, y, { rotation: -clock * TAU / 1.8 });
-      drawSprite(hazard.saw, x, y, { rotation: clock * TAU / 5 });
-    });
-
-    waves.forEach(wave => {
-      drawSprite(art[`${wave.color}Wave`], wave.x, wave.y, { radius: 20 + 80 * wave.age, alpha: 1 - wave.age, add: true });
-    });
-    trail.forEach(dot => {
-      drawSprite(art.cyanGlow, dot.x, dot.y, { radius: 4 + 12 * dot.life, alpha: dot.life * 0.3, add: true });
-    });
-    sparks.forEach(spark => {
-      drawSprite(art[`${spark.color}Glow`], spark.x, spark.y, { radius: 7, alpha: spark.life, add: true });
-    });
-
-    drawSprite(art.cyanGlow, ball.x, ball.y, { radius: 65, alpha: 0.8, add: true });
-    drawSprite(NeonArt.shadow, ball.x + 3, ball.y + 6);
-    ctx.drawImage(marble.canvas, ball.x - 19, ball.y - 19, 38, 38);
   }
 
   function resizeCanvas() {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    board.resize();
   }
 
   function frame(timestamp) {
@@ -527,7 +383,7 @@
     update(delta);
     tuner?.sample(timestamp, ball, pull);
     updateEffects(delta);
-    draw();
+    draw(delta);
     requestAnimationFrame(frame);
   }
 
@@ -583,17 +439,27 @@
   $("#calibrateButton").addEventListener("click", () => {
     if (phase !== "playing") return;
     if (gyroActive) gyroNeutral = null;
-    pointerActive = false;
-    pointerInput = { x: 0, y: 0 };
+    releasePointer();
+    tilt.x = tilt.y = 0;
     ball.vx = 0;
     ball.vy = 0;
     setMessage("NEUTRAL POSITION SET");
   });
 
+  // Mouse clicks should return Space to the game. Tab navigation still operates controls.
+  document.addEventListener("click", event => {
+    if (phase === "playing" && event.detail) event.target.closest("button")?.blur();
+  });
   const steeringKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyA", "KeyD", "KeyW", "KeyS"];
   window.addEventListener("keydown", event => {
     // Leave typing and browser shortcuts alone.
     if (phase !== "playing" || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.code === "Space") {
+      if (event.target.closest?.("button, input, textarea, [contenteditable]")) return;
+      event.preventDefault();
+      if (!event.repeat) jump();
+      return;
+    }
     if (!steeringKeys.includes(event.code)) return;
     if (event.target instanceof HTMLInputElement && event.target.type === "range") {
       if (event.code.startsWith("Arrow")) return;
@@ -604,7 +470,7 @@
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
   // Keys released while the window is in the background never send keyup.
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", () => { keys.clear(); releasePointer(); });
 
   function steerToward(event) {
     const rect = canvas.getBoundingClientRect();
@@ -614,21 +480,49 @@
       y: clamp((event.clientY - rect.top) / rect.height * 2 - 1)
     };
   }
+  // A second finger can jump while the first keeps steering.
+  const contacts = new Map();
+  let driver = null;
   function releasePointer() {
+    contacts.clear();
+    driver = null;
     pointerActive = false;
     pointerInput = { x: 0, y: 0 };
   }
-  canvas.addEventListener("pointerdown", event => {
-    if (phase !== "playing" || gyroActive) return;
-    pointerActive = true;
-    canvas.setPointerCapture(event.pointerId);
-    steerToward(event);
+  const playArea = $(".game-shell");
+  playArea.addEventListener("pointerdown", event => {
+    if (phase !== "playing" || event.button !== 0 || event.target.closest("button, input, #overlay")) return;
+    document.activeElement?.blur();
+    playArea.setPointerCapture(event.pointerId);
+    contacts.set(event.pointerId, { x: event.clientX, y: event.clientY, time: event.timeStamp, moved: false });
   });
-  canvas.addEventListener("pointermove", event => {
-    if (pointerActive && !gyroActive) steerToward(event);
-  });
-  canvas.addEventListener("pointerup", releasePointer);
-  canvas.addEventListener("pointercancel", releasePointer);
+  function trackPointer(event) {
+    const start = contacts.get(event.pointerId);
+    if (!start) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) start.moved = true;
+    if (start.moved && driver === null && !gyroActive) driver = event.pointerId;
+    if (driver === event.pointerId && !gyroActive) {
+      pointerActive = true;
+      steerToward(event);
+    }
+  }
+  function endPointer(event) {
+    const start = contacts.get(event.pointerId);
+    if (!start) return;
+    if (event.type === "pointerup") {
+      trackPointer(event);
+      if (!start.moved && event.timeStamp - start.time < 350) jump();
+    }
+    contacts.delete(event.pointerId);
+    if (driver === event.pointerId) {
+      driver = null;
+      pointerActive = false;
+    }
+  }
+  playArea.addEventListener("pointermove", trackPointer);
+  playArea.addEventListener("pointerup", endPointer);
+  playArea.addEventListener("pointercancel", endPointer);
+  playArea.addEventListener("lostpointercapture", endPointer);
 
   function handleOrientation(event) {
     if (event.gamma == null || event.beta == null) return;

@@ -1,4 +1,3 @@
-import SpriteKit
 import UIKit
 
 /// Procedurally drawn artwork for the arena. Everything is rendered once into
@@ -13,7 +12,7 @@ enum ArenaArt {
 
     /// The floor: hex plating, circuit traces, and the walls' shadows and light spill.
     /// `walls` and `route` are in scene coordinates (y up). The route runs from spawn to exit.
-    static func floor(size: CGSize, walls: [CGRect], route: [CGPoint]) -> SKTexture {
+    static func floor(size: CGSize, walls: [CGRect], route: [CGPoint]) -> UIImage {
         texture(size, opaque: true) { context in
             let bounds = CGRect(origin: .zero, size: size)
             let route = route.map { CGPoint(x: $0.x, y: size.height - $0.y) }
@@ -50,136 +49,6 @@ enum ArenaArt {
                 context.restoreGState()
             }
         }
-    }
-
-    /// The frame and inner walls as raised, beveled panels with an embedded light tube.
-    static func walls(size: CGSize, frame: CGRect, thickness: CGFloat, inner: [CGRect]) -> SKTexture {
-        texture(size) { context in
-            let outer = flipped(frame, in: size)
-            let opening = outer.insetBy(dx: thickness, dy: thickness)
-            let framePath = UIBezierPath(roundedRect: outer, cornerRadius: 12)
-            framePath.append(UIBezierPath(roundedRect: opening, cornerRadius: 5))
-            framePath.usesEvenOddFillRule = true
-            drawPanel(context, path: framePath, bounds: outer)
-            drawTube(context, path: UIBezierPath(
-                roundedRect: outer.insetBy(dx: thickness / 2, dy: thickness / 2), cornerRadius: 8
-            ))
-
-            drawTrim(context, size: size)
-            let panels = inner.map { flipped($0, in: size) }
-            let outlines = panels.map { UIBezierPath(roundedRect: $0, cornerRadius: 7) }
-            for (wall, outline) in zip(panels, outlines) {
-                fillPanel(context, path: outline, bounds: wall)
-            }
-            // Bevel the combined outline, so walls that meet look like one piece.
-            if let first = outlines.first {
-                let combined = outlines.dropFirst().reduce(first.cgPath) { $0.union($1.cgPath) }
-                bevelPanel(context, path: UIBezierPath(cgPath: combined))
-            }
-            for wall in panels {
-                let line = UIBezierPath()
-                if wall.width > wall.height {
-                    line.move(to: CGPoint(x: wall.minX + 14, y: wall.midY))
-                    line.addLine(to: CGPoint(x: wall.maxX - 14, y: wall.midY))
-                } else {
-                    line.move(to: CGPoint(x: wall.midX, y: wall.minY + 14))
-                    line.addLine(to: CGPoint(x: wall.midX, y: wall.maxY - 14))
-                }
-                drawTube(context, path: line)
-            }
-        }
-    }
-
-    private static func drawTrim(_ context: CGContext, size: CGSize) {
-        for x: CGFloat in [1, -1] {
-            for y: CGFloat in [1, -1] {
-                context.saveGState()
-                context.translateBy(x: x < 0 ? size.width : 0, y: y < 0 ? size.height : 0)
-                context.scaleBy(x: x, y: y)
-                context.setStrokeColor(violet.lighter(0.35).cgColor)
-                context.setLineWidth(4)
-                context.setShadow(offset: .zero, blur: 10, color: violet.cgColor)
-                context.addLines(between: [
-                    CGPoint(x: 16, y: 96), CGPoint(x: 16, y: 34),
-                    CGPoint(x: 34, y: 16), CGPoint(x: 96, y: 16)
-                ])
-                context.strokePath()
-                context.restoreGState()
-            }
-        }
-        context.setFillColor(UIColor(red: 0.45, green: 0.53, blue: 0.75, alpha: 1).cgColor)
-        for i in -20...20 {
-            let length: CGFloat = i.isMultiple(of: 5) ? 7 : 3
-            for y in [18 - length, size.height - 18] {
-                context.fill(CGRect(x: size.width / 2 + CGFloat(i * 18), y: y, width: 2, height: length))
-            }
-        }
-    }
-
-    private static func drawPanel(_ context: CGContext, path: UIBezierPath, bounds: CGRect) {
-        fillPanel(context, path: path, bounds: bounds)
-        bevelPanel(context, path: path)
-    }
-
-    private static func fillPanel(_ context: CGContext, path: UIBezierPath, bounds: CGRect) {
-        context.saveGState()
-        path.addClip()
-        let gradient = makeGradient([
-            (0, UIColor(red: 0.38, green: 0.49, blue: 0.73, alpha: 1)),
-            (0.18, UIColor(red: 0.20, green: 0.29, blue: 0.53, alpha: 1)),
-            (0.48, UIColor(red: 0.06, green: 0.08, blue: 0.20, alpha: 1)),
-            (0.78, UIColor(red: 0.15, green: 0.24, blue: 0.45, alpha: 1)),
-            (1, UIColor(red: 0.03, green: 0.04, blue: 0.11, alpha: 1))
-        ])
-        let vertical = bounds.height > bounds.width
-        context.drawLinearGradient(
-            gradient, start: bounds.origin,
-            end: CGPoint(x: vertical ? bounds.maxX : bounds.minX, y: vertical ? bounds.minY : bounds.maxY),
-            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-        )
-        context.restoreGState()
-    }
-
-    /// A lit edge toward the top left and a dark one toward the bottom right.
-    private static func bevelPanel(_ context: CGContext, path: UIBezierPath) {
-        context.saveGState()
-        path.addClip()
-        for (offset, color) in [
-            (CGFloat(1.5), UIColor(red: 0.62, green: 0.85, blue: 1, alpha: 0.75)),
-            (CGFloat(-1.5), UIColor(white: 0, alpha: 0.65))
-        ] {
-            context.saveGState()
-            context.translateBy(x: offset, y: offset)
-            context.setStrokeColor(color.cgColor)
-            context.setLineWidth(2)
-            context.addPath(path.cgPath)
-            context.strokePath()
-            context.restoreGState()
-        }
-        context.restoreGState()
-    }
-
-    private static func drawTube(_ context: CGContext, path: UIBezierPath) {
-        context.saveGState()
-        context.setLineCap(.round)
-        context.setStrokeColor(UIColor(red: 0.01, green: 0.02, blue: 0.06, alpha: 1).cgColor)
-        context.setLineWidth(11)
-        context.addPath(path.cgPath)
-        context.strokePath()
-        context.setStrokeColor(UIColor(red: 0.05, green: 0.36, blue: 0.85, alpha: 1).cgColor)
-        context.setLineWidth(7)
-        context.addPath(path.cgPath)
-        context.strokePath()
-        context.setShadow(offset: .zero, blur: 16, color: cyan.cgColor)
-        context.setStrokeColor(cyan.cgColor)
-        context.setLineWidth(4.5)
-        context.addPath(path.cgPath)
-        context.strokePath()
-        context.setStrokeColor(UIColor(white: 1, alpha: 0.9).cgColor)
-        context.setLineWidth(2)
-        context.addPath(path.cgPath)
-        context.strokePath()
-        context.restoreGState()
     }
 
     private static func drawHexPlating(_ context: CGContext, size: CGSize) {
@@ -244,8 +113,8 @@ enum ArenaArt {
 
     // MARK: - Objects
 
-    /// A soft white light; tint it with `color` and `colorBlendFactor`.
-    static let glow: SKTexture = texture(CGSize(width: 128, height: 128)) { context in
+    /// A soft white light; tint it with the decal material.
+    static let glow: UIImage = texture(CGSize(width: 128, height: 128)) { context in
         radial(context, center: CGPoint(x: 64, y: 64), radius: 64, stops: [
             (0, UIColor(white: 1, alpha: 1)),
             (0.25, UIColor(white: 1, alpha: 0.5)),
@@ -254,7 +123,7 @@ enum ArenaArt {
         ])
     }
 
-    static let shockwave: SKTexture = texture(CGSize(width: 128, height: 128)) { context in
+    static let shockwave: UIImage = texture(CGSize(width: 128, height: 128)) { context in
         radial(context, center: CGPoint(x: 64, y: 64), radius: 64, stops: [
             (0, UIColor(white: 1, alpha: 0)),
             (0.7, UIColor(white: 1, alpha: 0.05)),
@@ -264,7 +133,7 @@ enum ArenaArt {
     }
 
     /// Spiral arms, used by both the hazards and the exit portal.
-    static func vortex(radius: CGFloat, color: UIColor, arms: Int) -> SKTexture {
+    static func vortex(radius: CGFloat, color: UIColor, arms: Int) -> UIImage {
         centered(radius: radius) { context in
             radial(context, center: .zero, radius: radius, stops: [
                 (0, .black), (0.3, UIColor(red: 0.05, green: 0.01, blue: 0.15, alpha: 1)),
@@ -288,7 +157,7 @@ enum ArenaArt {
     }
 
     /// A serrated ring that marks hazards as dangerous by shape as well as color.
-    static func sawRing(radius: CGFloat, color: UIColor) -> SKTexture {
+    static func sawRing(radius: CGFloat, color: UIColor) -> UIImage {
         centered(radius: radius + 10) { context in
             let teeth = 10
             let path = UIBezierPath()
@@ -322,7 +191,7 @@ enum ArenaArt {
     }
 
     /// A ring broken into segments.
-    static func segmentedRing(radius: CGFloat, color: UIColor, segments: Int, width: CGFloat) -> SKTexture {
+    static func segmentedRing(radius: CGFloat, color: UIColor, segments: Int, width: CGFloat) -> UIImage {
         centered(radius: radius + 10) { context in
             context.setShadow(offset: .zero, blur: 9, color: color.cgColor)
             context.setStrokeColor(color.lighter(0.25).cgColor)
@@ -336,7 +205,7 @@ enum ArenaArt {
         }
     }
 
-    static func uplinkPad(radius: CGFloat, color: UIColor) -> SKTexture {
+    static func uplinkPad(radius: CGFloat, color: UIColor) -> UIImage {
         centered(radius: radius + 10) { context in
             let path = hexagon(center: .zero, radius: radius).cgPath
             context.saveGState()
@@ -383,58 +252,26 @@ enum ArenaArt {
         ])
     }
 
-    // MARK: - Marble
-
-    /// Shades a flat sprite as a polished sphere. `u_rotation` maps view space to
-    /// the marble's own space, so the inlaid bands visibly roll.
-    static func marbleShader(rotation: SKUniform) -> SKShader {
-        let shader = SKShader(source: """
-        void main() {
-            vec2 p = v_tex_coord * 2.0 - 1.0;
-            float r = length(p);
-            vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r * r)));
-            vec3 q = u_rotation * n;
-
-            float bandA = min(abs(q.x), abs(q.y));
-            float bandB = abs(q.z);
-            float lineA = 1.0 - smoothstep(0.05, 0.12, bandA);
-            float lineB = 1.0 - smoothstep(0.08, 0.16, bandB);
-
-            vec3 light = normalize(vec3(-0.45, 0.6, 0.75));
-            float diffuse = max(dot(n, light), 0.0);
-            float rim = smoothstep(0.76, 1.0, r);
-            float reflection = 1.0 - smoothstep(0.02, 0.13, abs(2.0 * n.y * n.z - 0.78));
-            float shine = pow(max(dot(n, normalize(light + vec3(0.0, 0.0, 1.0))), 0.0), 60.0);
-
-            vec3 color = mix(vec3(0.04, 0.06, 0.24), vec3(0.98, 1.0, 1.0), diffuse);
-            color = mix(color, vec3(0.0, 0.72, 1.0) * (0.5 + diffuse), lineA);
-            color = mix(color, vec3(1.0, 0.06, 0.58) * (0.65 + 0.6 * diffuse), lineB);
-            color += vec3(0.78, 0.94, 1.0) * rim + vec3(shine + 0.35 * reflection);
-
-            float edge = 1.0 - smoothstep(0.965, 1.0, r);
-            gl_FragColor = vec4(clamp(color, 0.0, 1.0) * edge, edge) * v_color_mix.a;
+    static func label(_ text: String) -> UIImage {
+        centered(radius: 32) { _ in
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedSystemFont(ofSize: text.count == 1 ? 33 : 24, weight: .black),
+                .foregroundColor: UIColor.white
+            ]
+            let size = text.size(withAttributes: attrs)
+            text.draw(at: CGPoint(x: -size.width / 2, y: -size.height / 2), withAttributes: attrs)
         }
-        """)
-        shader.uniforms = [rotation]
-        return shader
     }
 
-    // MARK: - Drawing helpers
-
-    static let blank: SKTexture = texture(CGSize(width: 8, height: 8)) { context in
-        context.setFillColor(UIColor.white.cgColor)
-        context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
-    }
-
-    private static func texture(_ size: CGSize, opaque: Bool = false, draw: (CGContext) -> Void) -> SKTexture {
+    private static func texture(_ size: CGSize, opaque: Bool = false, draw: (CGContext) -> Void) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         format.opaque = opaque
         let image = UIGraphicsImageRenderer(size: size, format: format).image { draw($0.cgContext) }
-        return SKTexture(image: image)
+        return image
     }
 
-    private static func centered(radius: CGFloat, draw: (CGContext) -> Void) -> SKTexture {
+    private static func centered(radius: CGFloat, draw: (CGContext) -> Void) -> UIImage {
         texture(CGSize(width: radius * 2, height: radius * 2)) { context in
             context.translateBy(x: radius, y: radius)
             draw(context)

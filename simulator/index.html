@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <meta name="theme-color" content="#02061a" />
-    <title>Neon Marble Simulator</title>
+    <title>Neon Marble 3D</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22><circle cx=%2216%22 cy=%2216%22 r=%2212%22 fill=%22%2300eaff%22/><circle cx=%2216%22 cy=%2216%22 r=%226%22 fill=%22%23ff169f%22/></svg>" />
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <canvas id="arena" width="1024" height="768" aria-label="Neon Marble game arena"></canvas>
+      <canvas id="arena" width="1024" height="768" aria-label="3D maze. Tap or press Space to jump."></canvas>
 
       <div class="column column-right">
         <section class="hud-block amber"><span>UPLINK</span><strong id="uplinks" class="pips" role="img"></strong></section>
@@ -105,6 +105,8 @@
     <script src="physics.js"></script>
     <script src="tuning.js"></script>
     <script src="art.js"></script>
+    <script src="vendor/three.min.js"></script>
+    <script src="board.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

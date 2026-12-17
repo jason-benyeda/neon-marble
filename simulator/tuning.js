@@ -10,6 +10,7 @@ function createTuner(settings, { pause, resume, restart }) {
     ["deadZone", "Dead zone", 0, 40, 1],
     ["damping", "Rolling resistance", 0, 200, 5],
     ["bounce", "Wall bounce", 0, 80, 1],
+    ["jumpStrength", "Jump strength", 50, 150, 5],
     ["pull", "Vortex pull", 0, 40, 1],
     ["reach", "Pull radius", 55, 200, 5, " pt"]
   ];
@@ -29,7 +30,7 @@ function createTuner(settings, { pause, resume, restart }) {
     Object.assign(slider, { type: "range", min, max, step, name: key });
     slider.setAttribute("aria-label", title);
     label.append(title, value, slider);
-    sections[index < 3 ? 0 : index < 5 ? 1 : 2].append(label);
+    sections[index < 3 ? 0 : index < 6 ? 1 : 2].append(label);
     const render = () => {
       slider.value = settings[key];
       value.textContent = slider.value + unit;

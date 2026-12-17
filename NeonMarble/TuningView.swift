@@ -23,6 +23,7 @@ struct TuningView: View {
                         Text("Marble").foregroundStyle(.purple).bold()
                         slider("Rolling resistance", $settings.damping, 0...200, step: 5)
                         slider("Wall bounce", $settings.bounce, 0...80)
+                        slider("Jump strength", $settings.jumpStrength, 50...150, step: 5)
                         Text("Vortexes").foregroundStyle(.pink).bold()
                         slider("Vortex pull", $settings.pull, 0...40).tint(.pink)
                         slider("Pull radius", $settings.reach, 55...200, step: 5, unit: " pt").tint(.pink)

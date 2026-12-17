@@ -4,7 +4,7 @@ const NeonPhysics = (() => {
 
   const defaults = Object.freeze({
     acceleration: 100, sensitivity: 100, deadZone: 0,
-    damping: 100, bounce: 15, pull: 6, reach: 105
+    damping: 100, bounce: 15, jumpStrength: 100, pull: 6, reach: 105
   });
   const baseAcceleration = 760;
   const { HAZARD_HIT_SCALE, MARBLE_RADIUS } = typeof module !== "undefined"
@@ -54,16 +54,77 @@ const NeonPhysics = (() => {
     return { x: force.x * scale, y: force.y * scale };
   }
 
-  function advance(ball, input, force, settings, dt) {
-    const steering = settings.acceleration / 100;
-    const drag = 0.985 ** (dt * 60 * settings.damping / 100);
+  function advance(ball, input, force, settings, dt, steering = settings.acceleration / 100) {
+    const drag = ball.grounded === false ? 1 : 0.985 ** (dt * 60 * settings.damping / 100);
     ball.vx = (ball.vx + (input.x * steering + force.x) * baseAcceleration * dt) * drag;
     ball.vy = (ball.vy + (input.y * steering + force.y) * baseAcceleration * dt) * drag;
     ball.x += ball.vx * dt;
     ball.y += ball.vy * dt;
   }
 
-  return { defaults, analog, attraction, advance };
+  // Board-local x/y follow the maze, z is clearance below the sphere.
+  const railHeight = 32;
+  const gravity = 3200;
+  const jumpSpeed = 740;
+
+  function createBall(point) {
+    return { x: point.x, y: point.y, z: 0, vx: 0, vy: 0, vz: 0, grounded: true };
+  }
+
+  function jump(ball, settings = defaults) {
+    if (!ball.grounded) return false;
+    ball.vz = jumpSpeed * settings.jumpStrength / 100;
+    ball.grounded = false;
+    return true;
+  }
+
+  // Sphere vs box. The contact normal can point up, sideways or out of a bevel.
+  function collide(ball, wall, bounce) {
+    if (ball.z >= railHeight) return;
+    const dx = ball.x - Math.max(wall.x, Math.min(wall.x + wall.width, ball.x));
+    const dy = ball.y - Math.max(wall.y, Math.min(wall.y + wall.height, ball.y));
+    const dz = Math.max(0, ball.z + MARBLE_RADIUS - railHeight);
+    const distance = Math.hypot(dx, dy, dz);
+    if (distance >= MARBLE_RADIUS || !distance) return;
+    const nx = dx / distance, ny = dy / distance, nz = dz / distance;
+    const overlap = MARBLE_RADIUS - distance;
+    ball.x += nx * overlap;
+    ball.y += ny * overlap;
+    ball.z += nz * overlap;
+    const impact = Math.min(0, ball.vx * nx + ball.vy * ny + ball.vz * nz);
+    const impulse = impact * (1 + bounce * (1 - nz));
+    ball.vx -= impulse * nx;
+    ball.vy -= impulse * ny;
+    ball.vz -= impulse * nz;
+    if (nz > 0.98 && ball.vz <= 1) ball.grounded = true;
+  }
+
+  // The board's local gravity components determine both its rotation and acceleration.
+  function step(ball, tilt, input, level, settings, dt, immune) {
+    const response = 1 - Math.exp(-dt * 14);
+    const slope = baseAcceleration / gravity * settings.acceleration / 100;
+    tilt.x += (input.x * slope - tilt.x) * response;
+    tilt.y += (input.y * slope - tilt.y) * response;
+    const normal = Math.sqrt(Math.max(0, 1 - tilt.x ** 2 - tilt.y ** 2));
+    const force = immune || ball.z > 8 ? { x: 0, y: 0 } : attraction(ball, level, settings);
+    advance(ball, tilt, force, settings, dt, gravity / baseAcceleration);
+    ball.vz -= normal * gravity * dt;
+    ball.z += ball.vz * dt;
+    ball.grounded = ball.z <= 0;
+    if (ball.grounded) ball.z = ball.vz = 0;
+
+    const bounce = settings.bounce / 100;
+    for (const wall of level.walls) collide(ball, wall, bounce);
+    // The outer rim contains the marble even at the apex of a jump.
+    const rim = 45 + MARBLE_RADIUS;
+    if (ball.x < rim) { ball.x = rim; ball.vx = Math.abs(ball.vx) * bounce; }
+    if (ball.x > 1024 - rim) { ball.x = 1024 - rim; ball.vx = -Math.abs(ball.vx) * bounce; }
+    if (ball.y < rim) { ball.y = rim; ball.vy = Math.abs(ball.vy) * bounce; }
+    if (ball.y > 768 - rim) { ball.y = 768 - rim; ball.vy = -Math.abs(ball.vy) * bounce; }
+    return force;
+  }
+
+  return { defaults, analog, attraction, advance, createBall, jump, step, railHeight };
 })();
 
 if (typeof module !== "undefined") module.exports = NeonPhysics;

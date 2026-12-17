@@ -10,9 +10,14 @@ struct Physics: Codable {
     var bounce: CGFloat = 15
     var pull: CGFloat = 6
     var reach: CGFloat = 105
+    // Older saved debug profiles predate jumping.
+    private var jumpPercent: CGFloat?
+    var jumpStrength: CGFloat {
+        get { jumpPercent ?? 100 }
+        set { jumpPercent = newValue }
+    }
 
     static let inputLimit: CGFloat = 0.55
-    static let steeringStrength: CGFloat = 9
 
     func analog(_ input: CGVector) -> CGVector {
         let length = hypot(input.dx, input.dy)
@@ -69,4 +74,72 @@ struct Physics: Codable {
         UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key)
     }
     #endif
+}
+
+/// Position and tilt use Level's y-up plane. Height measures clearance below the sphere.
+struct RollingBall {
+    static let railHeight: CGFloat = 32
+    static let gravity: CGFloat = 3200
+    var position: CGPoint
+    var velocity = CGVector.zero
+    var tilt = CGVector.zero
+    var height: CGFloat = 0
+    var verticalSpeed: CGFloat = 0
+    var grounded = true
+
+    mutating func jump(strength: CGFloat = 100) {
+        guard grounded else { return }
+        grounded = false
+        verticalSpeed = 740 * strength / 100
+    }
+
+    mutating func step(_ dt: CGFloat, input: CGVector, level: Level, settings: Physics, immune: Bool) {
+        let response = 1 - exp(-14 * dt)
+        let slope = 760 / Self.gravity * settings.acceleration / (100 * Physics.inputLimit)
+        tilt.dx += (input.dx * slope - tilt.dx) * response
+        tilt.dy += (-input.dy * slope - tilt.dy) * response
+        let normal = sqrt(max(0, 1 - tilt.dx * tilt.dx - tilt.dy * tilt.dy))
+        let pull = immune || height > 8 ? .zero : settings.attraction(at: position, in: level)
+        let drag = grounded ? pow(CGFloat(0.985), dt * 60 * settings.damping / 100) : 1
+        velocity.dx = (velocity.dx + (tilt.dx * Self.gravity + pull.dx * 760) * dt) * drag
+        velocity.dy = (velocity.dy + (tilt.dy * Self.gravity + pull.dy * 760) * dt) * drag
+        position.x += velocity.dx * dt
+        position.y += velocity.dy * dt
+        verticalSpeed -= normal * Self.gravity * dt
+        height += verticalSpeed * dt
+        grounded = height <= 0
+        if grounded { height = 0; verticalSpeed = 0 }
+
+        let bounce = settings.bounce / 100
+        if height < Self.railHeight {
+            for wall in level.walls { collide(wall, bounce: bounce) }
+        }
+        let rim = 45 + Level.marbleRadius
+        let right = Level.size.width - rim
+        let top = Level.size.height - rim
+        if position.x < rim { position.x = rim; velocity.dx = abs(velocity.dx) * bounce }
+        if position.y < rim { position.y = rim; velocity.dy = abs(velocity.dy) * bounce }
+        if position.x > right { position.x = right; velocity.dx = -abs(velocity.dx) * bounce }
+        if position.y > top { position.y = top; velocity.dy = -abs(velocity.dy) * bounce }
+    }
+
+    // Resolve the sphere against the nearest point of a rail, including its top and edges.
+    private mutating func collide(_ wall: CGRect, bounce: CGFloat) {
+        let dx = position.x - min(max(position.x, wall.minX), wall.maxX)
+        let dy = position.y - min(max(position.y, wall.minY), wall.maxY)
+        let dz = max(0, height + Level.marbleRadius - Self.railHeight)
+        let distance = sqrt(dx * dx + dy * dy + dz * dz)
+        guard distance > 0, distance < Level.marbleRadius else { return }
+        let nx = dx / distance, ny = dy / distance, nz = dz / distance
+        let overlap = Level.marbleRadius - distance
+        position.x += nx * overlap
+        position.y += ny * overlap
+        height += nz * overlap
+        let impact = min(0, velocity.dx * nx + velocity.dy * ny + verticalSpeed * nz)
+        let impulse = impact * (1 + bounce * (1 - nz))
+        velocity.dx -= impulse * nx
+        velocity.dy -= impulse * ny
+        verticalSpeed -= impulse * nz
+        if nz > 0.98 && verticalSpeed <= 1 { grounded = true }
+    }
 }

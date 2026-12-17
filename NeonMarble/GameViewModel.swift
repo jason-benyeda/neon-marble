@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import SpriteKit
 
 enum GamePhase: Equatable {
     case ready
@@ -27,7 +26,6 @@ final class GameViewModel: ObservableObject {
     @Published var physics = Physics.saved() {
         didSet {
             physics.save()
-            scene.applyMaterial()
         }
     }
     #else

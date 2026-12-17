@@ -38,8 +38,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #fff; outline-off
 
 #arena {
   display: block;
-  border-radius: 3.8% / 5%;
-  box-shadow: 0 16px 60px #01021aca, 0 0 48px #2488ff30;
   align-self: center;
   width: min(100vw - 2 * var(--side), 100vh * 4 / 3);
   width: min(100vw - 2 * var(--side), 100dvh * 4 / 3);
@@ -513,3 +511,7 @@ body > #tuneButton {
   #tuner footer { grid-column: 1 / -1; margin: 0; }
   .meters { margin: 0; }
 }
+
+/* The 3D board floats above the surrounding sky. */
+.game-shell:not(.ready) { touch-action: none; }
+.ready #copy { line-height: 1.42; }
